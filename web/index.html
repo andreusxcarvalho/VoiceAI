@@ -5,6 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111412">
   <title>Sidekick · sees what you see</title>
+  <script>
+    (() => {
+      const key = "sidekick.theme";
+      const themes = ["system", "light", "dark"];
+      const system = matchMedia("(prefers-color-scheme: dark)");
+      const override = new URLSearchParams(location.search).get("theme");
+      let saved;
+      try { saved = localStorage.getItem(key); } catch {}
+      let preference = [override, saved].find((theme) => themes.includes(theme)) || "system";
+
+      function applyTheme() {
+        const theme = preference === "system" ? (system.matches ? "dark" : "light") : preference;
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#111412" : "#ffffff";
+      }
+
+      applyTheme();
+      system.addEventListener("change", applyTheme);
+      document.addEventListener("DOMContentLoaded", () => {
+        const control = document.querySelector(".theme");
+        control.querySelector('input[value="' + preference + '"]').checked = true;
+        control.addEventListener("change", (event) => {
+          preference = event.target.value;
+          try { localStorage.setItem(key, preference); } catch {}
+          applyTheme();
+        });
+      });
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
@@ -27,23 +56,34 @@
         <p class="sidebar-empty" id="scrapbook-empty">Ask to save a memory to keep a photo here.</p>
         <ul id="memories" aria-label="Saved memories"></ul>
       </section>
+      <fieldset class="theme">
+        <legend class="visually-hidden">Theme</legend>
+        <label><input type="radio" name="theme" value="system" checked><span>System</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      </fieldset>
     </aside>
 
     <main class="chat is-empty" id="chat">
       <header class="chat-header">
         <button class="icon open-sidebar" id="open-sidebar" type="button" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span></button>
-        <fieldset class="source">
-          <legend class="visually-hidden">Camera source</legend>
-          <label><input type="radio" name="camera" value="phone" checked><span>Phone camera</span></label>
-          <label><input type="radio" name="camera" value="xiao"><span>XIAO camera</span></label>
-        </fieldset>
+        <div class="camera-controls">
+          <fieldset class="source">
+            <legend class="visually-hidden">Camera source</legend>
+            <label><input type="radio" name="camera" value="phone" checked><span>This device</span></label>
+            <label><input type="radio" name="camera" value="xiao"><span>XIAO camera</span></label>
+          </fieldset>
+          <select class="camera-device" id="camera-device" aria-label="Select a camera on this device" hidden>
+            <option value="">Default camera</option>
+          </select>
+        </div>
       </header>
 
-      <button class="viewfinder" id="viewfinder" type="button" aria-pressed="false" aria-label="Enlarge camera preview">
+      <button class="viewfinder" id="viewfinder" type="button" aria-pressed="false" aria-label="Tap to turn on camera">
         <video id="phone-camera" autoplay muted playsinline hidden></video>
         <img id="xiao-camera" alt="" hidden>
-        <span id="camera-message">Camera off</span>
-        <span class="expand-icon" aria-hidden="true">⤢</span>
+        <span id="camera-message">Tap to turn on camera</span>
+        <span class="expand-icon" aria-hidden="true" hidden>⤢</span>
       </button>
 
       <div class="stage">

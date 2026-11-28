@@ -36,6 +36,7 @@ const FRAME_WIDTH = 640;
 const BRAND = document.title.split(" · ")[0];
 const SCRAPBOOK_KEY = "sidekick.scrapbook";
 const HISTORY_KEY = "sidekick.history";
+const CAMERA_ID_KEY = "sidekick.cameraId";
 const MAX_MEMORIES = 20;
 const MAX_SESSIONS = 30;
 const JPEG_PREFIX = "data:image/jpeg;base64,";
@@ -53,7 +54,9 @@ const video = document.querySelector("#phone-camera");
 const image = document.querySelector("#xiao-camera");
 const cameraMessage = document.querySelector("#camera-message");
 const cameraInputs = document.querySelectorAll('input[name="camera"]');
+const cameraDevice = document.querySelector("#camera-device");
 const viewfinder = document.querySelector("#viewfinder");
+const expandIcon = viewfinder.querySelector(".expand-icon");
 const speaker = document.querySelector("#speaker");
 const transcript = document.querySelector("#transcript");
 const transcriptPanel = document.querySelector("#transcript-panel");
@@ -71,6 +74,10 @@ const context = canvas.getContext("2d");
 
 let currentCall = null;
 let camera = null;
+let phonePreviewRequested = false;
+let cameraAccessGranted = false;
+let cameraDeviceId = "";
+try { cameraDeviceId = localStorage.getItem(CAMERA_ID_KEY) || ""; } catch {}
 let memories = loadMemories();
 let sessions = loadHistory();
 
@@ -85,16 +92,52 @@ function setStatus(message, state = "live") {
 function showCameraMessage(message) {
   cameraMessage.textContent = message;
   cameraMessage.hidden = !message;
+  const canExpand = camera.source === "xiao" || !message;
+  expandIcon.hidden = !canExpand;
+  if (!canExpand) viewfinder.setAttribute("aria-pressed", "false");
+  viewfinder.setAttribute("aria-label", canExpand ? "Enlarge camera preview" : message);
 }
 
 function stopTracks(stream) {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
-async function updateCamera() {
+function rememberCamera(deviceId) {
+  cameraDeviceId = deviceId;
+  try {
+    if (deviceId) localStorage.setItem(CAMERA_ID_KEY, deviceId);
+    else localStorage.removeItem(CAMERA_ID_KEY);
+  } catch {}
+}
+
+async function refreshCameraDevices() {
+  if (!cameraAccessGranted) return;
+  const preview = camera;
+  let devices;
+  try {
+    devices = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    return;
+  }
+  if (camera !== preview) return;
+
+  const cameras = devices.filter(({ kind, deviceId }) => kind === "videoinput" && deviceId);
+  cameraDevice.replaceChildren(new Option("Default camera", ""), ...cameras.map(
+    ({ deviceId, label }, index) => new Option(label || "Camera " + (index + 1), deviceId)
+  ));
+  cameraDevice.hidden = preview?.source !== "phone" || cameras.length < 2;
+  if (cameraDeviceId && !cameras.some(({ deviceId }) => deviceId === cameraDeviceId)) {
+    rememberCamera("");
+    void updateCamera();
+  }
+  cameraDevice.value = cameraDeviceId;
+}
+
+async function updateCamera(retry = false) {
   const source = document.querySelector('input[name="camera"]:checked').value;
-  const usePhone = source === "phone" && Boolean(currentCall);
-  if (camera?.source === source && camera.usePhone === usePhone) return;
+  const usePhone = source === "phone" && phonePreviewRequested;
+  const deviceId = usePhone ? cameraDeviceId : "";
+  if (camera?.source === source && camera.usePhone === usePhone && camera.deviceId === deviceId && !(retry && camera.failed)) return;
 
   clearTimeout(camera?.timer);
   stopTracks(camera?.stream);
@@ -102,8 +145,9 @@ async function updateCamera() {
   video.hidden = true;
   image.hidden = true;
   image.removeAttribute("src");
+  cameraDevice.hidden = source !== "phone" || cameraDevice.options.length < 3;
 
-  const preview = { source, usePhone };
+  const preview = { source, usePhone, deviceId };
   camera = preview;
   if (source === "xiao") {
     showCameraMessage("Waiting for the XIAO camera…");
@@ -111,7 +155,7 @@ async function updateCamera() {
     return;
   }
   if (!usePhone) {
-    showCameraMessage("Camera off");
+    showCameraMessage("Tap to turn on camera");
     return;
   }
 
@@ -119,25 +163,39 @@ async function updateCamera() {
   preview.pending = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
+      video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: "environment" } },
     });
     if (camera !== preview) {
       stopTracks(stream);
       return;
     }
     preview.stream = stream;
+    cameraAccessGranted = true;
+    const track = stream.getVideoTracks()[0];
+    const facing = track.getSettings().facingMode;
+    const frontCamera = facing === "user" || (!facing && /FaceTime HD Camera|\bfront camera\b/i.test(track.label));
+    video.classList.toggle("is-mirrored", frontCamera);
     video.srcObject = stream;
     video.hidden = false;
     await video.play();
-    if (camera === preview) showCameraMessage("");
+    if (camera === preview) {
+      showCameraMessage("");
+      void refreshCameraDevices();
+    }
   } catch (error) {
     if (camera !== preview) return;
     stopTracks(preview.stream);
     video.srcObject = null;
     video.hidden = true;
+    if (deviceId && (error.name === "OverconstrainedError" || error.name === "NotFoundError")) {
+      rememberCamera("");
+      cameraDevice.value = "";
+      void updateCamera();
+      return;
+    }
     preview.failed = true;
-    showCameraMessage("Camera unavailable");
-    setStatus("Phone camera unavailable. " + error.message, "error");
+    const blocked = error.name === "NotAllowedError" || error.name === "SecurityError";
+    showCameraMessage(blocked ? "Camera blocked. Allow it in your browser settings." : "Camera unavailable. Tap to retry.");
   } finally {
     preview.pending = false;
   }
@@ -493,14 +551,23 @@ function stopCall(message = "Stopped", state = "idle") {
   call.peer?.close();
   stopTracks(call.mic);
   speaker.srcObject = null;
-  callButton.textContent = "Start";
+  setCallActive(false);
   lookButton.disabled = true;
   setStatus(message, state);
-  void updateCamera();
+}
+
+function setCallActive(active) {
+  const label = active ? "Stop voice" : "Start voice";
+  callButton.classList.toggle("live", active);
+  callButton.setAttribute("aria-pressed", String(active));
+  callButton.setAttribute("aria-label", label);
+  callButton.title = label;
 }
 
 async function startCall(initialPrompt) {
+  phonePreviewRequested = true;
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+    void updateCamera(true);
     setStatus("Open Sidekick over HTTPS in a browser with microphone access.", "error");
     return;
   }
@@ -513,17 +580,18 @@ async function startCall(initialPrompt) {
     history: newSession(),
   };
   currentCall = call;
-  callButton.textContent = "Stop";
+  setCallActive(true);
   setStatus("Connecting…", "connecting");
 
   try {
-    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const micRequest = navigator.mediaDevices.getUserMedia({ audio: true });
+    void updateCamera(true);
+    const mic = await micRequest;
     if (currentCall !== call) {
       stopTracks(mic);
       return;
     }
     call.mic = mic;
-    void updateCamera();
     call.connectionTimer = setTimeout(() => {
       if (currentCall === call) stopCall("Connection timed out. Tap Start to retry.", "error");
     }, 25_000);
@@ -605,13 +673,28 @@ lookButton.addEventListener("click", () => {
   if (speaker.srcObject && speaker.paused) speaker.play().catch(console.warn);
   askForLook(currentCall);
 });
-cameraInputs.forEach((input) => input.addEventListener("change", updateCamera));
+viewfinder.addEventListener("click", () => {
+  if (camera?.source === "phone" && (video.hidden || camera.pending)) {
+    phonePreviewRequested = true;
+    void updateCamera(true);
+    return;
+  }
+  const enlarged = viewfinder.getAttribute("aria-pressed") === "true";
+  viewfinder.setAttribute("aria-pressed", String(!enlarged));
+});
+cameraInputs.forEach((input) => input.addEventListener("change", () => updateCamera()));
+cameraDevice.addEventListener("change", () => {
+  rememberCamera(cameraDevice.value);
+  void updateCamera();
+});
+navigator.mediaDevices?.addEventListener("devicechange", refreshCameraDevices);
 window.addEventListener("pagehide", () => {
   stopCall();
   clearTimeout(camera?.timer);
+  stopTracks(camera?.stream);
   camera = null;
 });
-window.addEventListener("pageshow", updateCamera);
+window.addEventListener("pageshow", () => updateCamera());
 
 function loadHistory() {
   try {
