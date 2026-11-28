@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Jalan",
+  title: "Sidekick",
   description: "A hands-free Singapore travel guide that reads signs and hawker menus aloud.",
   icons: {
     icon: "/favicon.svg",

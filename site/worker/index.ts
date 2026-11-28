@@ -7,7 +7,7 @@ const worker = {
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
     if (url.pathname === "/session") {
-      if (request.method === "POST") return startSession(env);
+      if (request.method === "POST") return startSession(request, env);
       return new Response(null, { status: 405, headers: { Allow: "POST" } });
     }
     if (url.pathname === "/weather") {

@@ -1,4 +1,4 @@
-# Flash the Jalan camera
+# Flash the Sidekick camera
 
 1. In Arduino IDE Boards Manager, install the `esp32` core by Espressif Systems.
    Open `xiao_esp32s3.ino` and select **XIAO_ESP32S3** as the board. Set **PSRAM**
