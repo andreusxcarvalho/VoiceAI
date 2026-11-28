@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import express from "express";
 import { fileURLToPath } from "node:url";
+import createRouter from "./create.js";
 
 dotenv.config({ quiet: true });
 
@@ -167,6 +168,7 @@ app.get("/frame/status", (_req, res) => {
   });
 });
 
+app.use("/api/create", express.json({ limit: "25mb" }), createRouter);
 app.use(express.static(fileURLToPath(new URL("../web/", import.meta.url))));
 
 app.use((error, _req, res, next) => {

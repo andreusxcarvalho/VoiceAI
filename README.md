@@ -79,6 +79,19 @@ Phone browsers need HTTPS for the mic and camera. Run `npx localtunnel --port 30
 
 On the ChatGPT Site: ChatGPT Sites → Sidekick → More actions (•••) → Settings → Environment variables → Add variable `OPENAI_API_KEY`, mark it secret, then republish.
 
+## Create studio
+
+Set `OPENAI_API_KEY` in `.env` to generate children's stories and social video scripts from photos. Set `ELEVENLABS_API_KEY` to turn the text into MP3 narration.
+
+- `GET /api/create/status` reports which keys are configured.
+- `POST /api/create/story` takes `images`, `audience: "kids"`, and optional `childName` and `language`. It uses the first 12 images in order and returns a title and one page per image.
+- `POST /api/create/script` takes `images` and `style: "social"`. It returns a short voiceover script, one caption per image, and hashtags.
+- `POST /api/create/narrate` takes `text` of up to 2,500 characters and an optional `voiceId`. It returns MP3 audio.
+
+The story and script endpoints accept 1–20 base64 JPEG or PNG data URLs, up to 4 MiB per image and 25 MiB per JSON request. `OPENAI_TEXT_MODEL` overrides `gpt-5.4-mini`. Narration uses `eleven_multilingual_v2` with Darian (`gOupLcAkjEnguROwi4oS`). Set `ELEVENLABS_VOICE_ID` to use a different voice by default.
+
+Darian is a Voice Library voice. Use an ElevenLabs plan with Voice Library API access, or set `ELEVENLABS_VOICE_ID` to a voice your API key can use.
+
 ## Layout
 
 - `server/`: Express server. `POST /session` mints an ephemeral Realtime key. `GET /weather?area=` proxies the NEA forecast. `POST /frame` and `GET /frame.jpg` relay frames from the XIAO camera.
