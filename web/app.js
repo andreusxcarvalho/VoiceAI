@@ -401,7 +401,7 @@ async function runTool(call, item) {
 async function finishResponse(call, response) {
   if (call.responseId === response.id) call.responseId = null;
   if (response.status === "failed" || response.status === "incomplete") {
-    setStatus(response.status_details?.error?.message || "Jalan's response was interrupted.", "error");
+    setStatus(response.status_details?.error?.message || "Sidekick's response was interrupted.", "error");
   }
 
   const tools = response.status === "completed"
@@ -457,7 +457,7 @@ async function handleEvent(call, event) {
       addTranscript(call, "assistant", event.item_id, event.transcript);
       break;
     case EVENT.playbackStarted:
-      setStatus("Jalan is speaking…");
+      setStatus("Sidekick is speaking…");
       break;
     case EVENT.playbackStopped:
     case EVENT.playbackCleared:
@@ -498,7 +498,7 @@ function stopCall(message = "Stopped", state = "idle") {
 
 async function startCall() {
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-    setStatus("Open Jalan over HTTPS in a browser with microphone access.", "error");
+    setStatus("Open Sidekick over HTTPS in a browser with microphone access.", "error");
     return;
   }
 
@@ -535,7 +535,7 @@ async function startCall() {
       if (currentCall !== call) return;
       speaker.srcObject = streams[0] || new MediaStream([track]);
       speaker.play().catch(() => {
-        if (currentCall === call) setStatus("Tap Look to enable Jalan's audio.", "error");
+        if (currentCall === call) setStatus("Tap Look to enable Sidekick's audio.", "error");
       });
     };
     peer.onconnectionstatechange = () => {

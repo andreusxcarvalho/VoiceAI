@@ -14,7 +14,7 @@ const sessionSettings = z.object({
 }).catch({});
 
 const instructions = [
-  "You are Jalan, a warm Singapore travel guide. Answers under 3 sentences.",
+  "You are Sidekick, a warm Singapore travel guide. Answers under 3 sentences.",
   "When the user asks what they are looking at, use the latest image. Proactively suggest a next stop.",
   "Help low-vision and elderly travellers by reading signs and hawker menus aloud from the image.",
   "Say when text is unclear. Reply in the user's language, including English, Mandarin, Malay, and Tamil. Be Singlish-friendly.",
@@ -120,7 +120,8 @@ export async function startSession(request: Request, env: Cloudflare.Env) {
   const language = typeof settings.language === "string" && /^[\p{L}][\p{L} -]{0,39}$/u.test(settings.language)
     ? settings.language
     : "Auto";
-  let model = modelChoice.safeParse(settings.model).data ?? env.OPENAI_REALTIME_MODEL?.trim() ?? DEFAULT_MODEL;
+  const requestedModel = settings.model ?? env.OPENAI_REALTIME_MODEL?.trim();
+  let model = modelChoice.safeParse(requestedModel).data ?? DEFAULT_MODEL;
   try {
     let result = await mintClientSecret({ model, apiKey, voice, language });
     if (result.kind === "rejected" && result.rejectedModel && model !== FALLBACK_MODEL) {
