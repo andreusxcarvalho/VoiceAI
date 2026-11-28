@@ -56,12 +56,28 @@
         <p class="sidebar-empty" id="scrapbook-empty">Ask to save a memory to keep a photo here.</p>
         <ul id="memories" aria-label="Saved memories"></ul>
       </section>
-      <fieldset class="theme">
-        <legend class="visually-hidden">Theme</legend>
-        <label><input type="radio" name="theme" value="system" checked><span>System</span></label>
-        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
-        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
-      </fieldset>
+      <div class="preferences">
+        <label class="voice-label" for="voice-picker">Voice</label>
+        <select class="voice-picker" id="voice-picker">
+          <option value="marin">Marin (warm)</option>
+          <option value="cedar">Cedar (deep)</option>
+          <option value="alloy">Alloy</option>
+          <option value="ash">Ash</option>
+          <option value="ballad">Ballad</option>
+          <option value="coral">Coral</option>
+          <option value="echo">Echo</option>
+          <option value="sage">Sage</option>
+          <option value="shimmer">Shimmer</option>
+          <option value="verse">Verse</option>
+        </select>
+        <p class="sidebar-empty" id="voice-hint" hidden>Applies next time you start</p>
+        <fieldset class="theme">
+          <legend class="visually-hidden">Theme</legend>
+          <label><input type="radio" name="theme" value="system" checked><span>System</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        </fieldset>
+      </div>
     </aside>
 
     <main class="chat is-empty" id="chat">

@@ -4,6 +4,9 @@ const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets";
 const FORECAST_URL = "https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast";
 const DEFAULT_MODEL = "gpt-realtime-2.1-mini";
 const FALLBACK_MODEL = "gpt-realtime-2.1";
+const sessionOptions = z.object({
+  voice: z.enum(["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"]).optional(),
+});
 
 const instructions = [
   "You are Sidekick, a warm personal assistant that is always there for the user and sees what they see through the camera. Answers under 3 sentences.",
@@ -47,7 +50,7 @@ const secretFailure = z.object({
   error: z.object({ code: z.string().nullish(), param: z.string().nullish(), message: z.string().optional() }),
 });
 
-async function mintClientSecret(model: string, apiKey: string) {
+async function mintClientSecret(model: string, apiKey: string, voice: NonNullable<z.infer<typeof sessionOptions>["voice"]>) {
   const response = await fetch(CLIENT_SECRETS_URL, {
     method: "POST",
     headers: {
@@ -69,7 +72,7 @@ async function mintClientSecret(model: string, apiKey: string) {
               interrupt_response: true,
             },
           },
-          output: { voice: "marin" },
+          output: { voice },
         },
         tools,
         tool_choice: "auto",
@@ -91,7 +94,7 @@ async function mintClientSecret(model: string, apiKey: string) {
   return { kind: "rejected", rejectedModel, status: response.status } as const;
 }
 
-export async function startSession(env: Cloudflare.Env) {
+export async function startSession(request: Request, env: Cloudflare.Env) {
   const headers = { "Cache-Control": "no-store" };
   const apiKey = env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
@@ -99,11 +102,13 @@ export async function startSession(env: Cloudflare.Env) {
   }
 
   let model = env.OPENAI_REALTIME_MODEL?.trim() || DEFAULT_MODEL;
+  const options: unknown = await request.json().catch(() => null);
+  const voice = sessionOptions.safeParse(options).data?.voice ?? "marin";
   try {
-    let result = await mintClientSecret(model, apiKey);
+    let result = await mintClientSecret(model, apiKey, voice);
     if (result.kind === "rejected" && result.rejectedModel && model !== FALLBACK_MODEL) {
       model = FALLBACK_MODEL;
-      result = await mintClientSecret(model, apiKey);
+      result = await mintClientSecret(model, apiKey, voice);
     }
     if (result.kind === "issued") return Response.json({ value: result.value, model }, { headers });
     console.error("Realtime client secret request failed", result.status);

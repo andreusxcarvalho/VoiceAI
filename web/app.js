@@ -37,6 +37,7 @@ const BRAND = document.title.split(" · ")[0];
 const SCRAPBOOK_KEY = "sidekick.scrapbook";
 const HISTORY_KEY = "sidekick.history";
 const CAMERA_ID_KEY = "sidekick.cameraId";
+const VOICE_KEY = "sidekick.voice";
 const MAX_MEMORIES = 20;
 const MAX_SESSIONS = 30;
 const JPEG_PREFIX = "data:image/jpeg;base64,";
@@ -63,6 +64,8 @@ const transcriptPanel = document.querySelector("#transcript-panel");
 const sidebar = document.querySelector("#sidebar");
 const openSidebar = document.querySelector("#open-sidebar");
 const closeSidebar = document.querySelector("#close-sidebar");
+const voicePicker = document.querySelector("#voice-picker");
+const voiceHint = document.querySelector("#voice-hint");
 const backdrop = document.querySelector("#backdrop");
 const newChat = document.querySelector("#new-chat");
 const historyList = document.querySelector("#history");
@@ -83,6 +86,15 @@ let sessions = loadHistory();
 
 document.querySelector("#wordmark").textContent = BRAND;
 message.placeholder = "Ask " + BRAND + ", or tap the mic";
+try {
+  const savedVoice = localStorage.getItem(VOICE_KEY);
+  if (Array.from(voicePicker.options).some(({ value }) => value === savedVoice)) {
+    voicePicker.value = savedVoice;
+  }
+} catch {}
+voicePicker.addEventListener("change", () => {
+  try { localStorage.setItem(VOICE_KEY, voicePicker.value); } catch {}
+});
 
 function setStatus(message, state = "live") {
   status.textContent = message;
@@ -562,6 +574,7 @@ function setCallActive(active) {
   callButton.setAttribute("aria-pressed", String(active));
   callButton.setAttribute("aria-label", label);
   callButton.title = label;
+  voiceHint.hidden = !active;
 }
 
 async function startCall(initialPrompt) {
@@ -572,6 +585,7 @@ async function startCall(initialPrompt) {
     return;
   }
 
+  const voice = voicePicker.value;
   const call = {
     abort: new AbortController(),
     frameTime: -Infinity,
@@ -597,7 +611,12 @@ async function startCall(initialPrompt) {
     }, 25_000);
 
     const { signal } = call.abort;
-    const session = await fetch(API.session, { method: "POST", signal });
+    const session = await fetch(API.session, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice }),
+      signal,
+    });
     const { value, error } = await session.json();
     if (!session.ok || !value) throw new Error(error || "Could not start the voice session.");
     if (currentCall !== call) return;

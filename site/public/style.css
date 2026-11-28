@@ -160,13 +160,17 @@ h1, h2, h3, p { margin: 0; }
 .open-sidebar { position: absolute; top: .85rem; left: .65rem; }
 .menu-icon { width: 19px; height: 2px; border-radius: 3px; background: currentColor; box-shadow: 0 -6px currentColor, 0 6px currentColor; }
 .camera-controls { display: flex; align-items: center; gap: .4rem; }
-.camera-device { min-height: 36px; max-width: 10rem; padding: .32rem .55rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--sidebar); color: var(--ink); font-size: .78rem; }
+.camera-device, .voice-picker { min-height: 36px; padding: .32rem .55rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--sidebar); color: var(--ink); font-size: .78rem; }
+.camera-device { max-width: 10rem; }
 .source, .theme { display: flex; min-inline-size: 0; gap: .18rem; margin: 0; padding: .2rem; border: 1px solid var(--line); border-radius: 999px; background: var(--sidebar); }
 .source label, .theme label { position: relative; cursor: pointer; }
 .source span, .theme span { display: grid; min-height: 36px; place-items: center; padding: .32rem .72rem; border-radius: 999px; color: var(--muted); font-size: .78rem; font-weight: 600; white-space: nowrap; }
 .source input:checked + span, .theme input:checked + span { background: var(--green); color: var(--ink); }
 .source input:focus-visible + span, .theme input:focus-visible + span { outline: 2px solid var(--mint); outline-offset: 2px; }
-.theme { margin-top: auto; background: var(--surface); }
+.preferences { margin-top: auto; }
+.voice-label { display: block; margin: 0 .2rem .35rem; font-size: .8rem; font-weight: 650; }
+.voice-picker { width: 100%; background: var(--surface); }
+.theme { margin-top: .7rem; background: var(--surface); }
 .theme label { flex: 1; }
 .theme span { padding-inline: .5rem; }
 
