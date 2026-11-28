@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Recap · Sidekick</title>
+  <script>
+    (() => {
+      const system = matchMedia("(prefers-color-scheme: dark)");
+      const override = new URLSearchParams(location.search).get("theme");
+      let saved;
+      try { saved = localStorage.getItem("sidekick.theme"); } catch {}
+      const preference = [override, saved].find((theme) => ["system", "light", "dark"].includes(theme));
+      function applyTheme() {
+        document.documentElement.dataset.theme =
+          preference === "light" || preference === "dark" ? preference : system.matches ? "dark" : "light";
+      }
+      applyTheme();
+      system.addEventListener("change", applyTheme);
+    })();
+  </script>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="create.css">
+  <link rel="stylesheet" href="recap.css">
+  <script type="module" src="recap.js"></script>
+</head>
+<body class="create recap">
+  <header class="studio-header">
+    <div class="studio-width">
+      <div class="header-actions">
+        <a class="back" href="./">← Create</a>
+        <a class="back" href="../">Sidekick</a>
+      </div>
+      <h1>Recap<span>.</span></h1>
+      <p>Turn your Scrapbook moments into a short narrated video.</p>
+    </div>
+  </header>
+
+  <main class="studio-width">
+    <!-- 1. Pick moments, prompt, mode, voice -->
+    <section id="pick" aria-labelledby="pick-title">
+      <div class="section-heading">
+        <h2 id="pick-title">Moments</h2>
+        <span id="pick-count" aria-live="polite">0 / 15</span>
+      </div>
+      <p class="hint" id="pick-hint">Today's moments are selected. Tap to add or remove.</p>
+      <ul class="media-grid moment-grid" id="moments" aria-label="Scrapbook moments"></ul>
+      <p class="notice" id="moments-empty" hidden>Your Scrapbook is empty. Ask Sidekick to “save a memory”, or add photos and clips below.</p>
+      <div class="pick-actions">
+        <button type="button" id="add-clips">+ Add clips or photos</button>
+        <input type="file" id="clip-input" accept="video/*,image/jpeg,image/png" multiple hidden>
+        <button type="button" id="select-today">Today</button>
+        <button type="button" id="select-none">Clear</button>
+      </div>
+
+      <form id="recap-form" class="follow-up">
+        <label class="child-name" for="prompt">What should it be?</label>
+        <textarea id="prompt" name="prompt" maxlength="500" rows="2" required
+          placeholder="A one-minute recap of our family day at the zoo, warm and a bit funny."></textarea>
+
+        <fieldset>
+          <legend>Style</legend>
+          <div class="chips">
+            <label><input type="radio" name="mode" value="vlog" checked><span>Vlog</span></label>
+            <label><input type="radio" name="mode" value="bedtime"><span>Bedtime story</span></label>
+          </div>
+        </fieldset>
+        <div id="kid-settings" class="kid-row" hidden>
+          <label class="child-name">Child’s name<input name="kidName" maxlength="40" autocomplete="off" placeholder="Axel"></label>
+          <label class="child-name">Age<input name="kidAge" type="number" min="1" max="14" inputmode="numeric" placeholder="4"></label>
+        </div>
+
+        <fieldset>
+          <legend>Format</legend>
+          <div class="chips">
+            <label><input type="radio" name="aspect" value="9:16" checked><span>Vertical 9:16</span></label>
+            <label><input type="radio" name="aspect" value="16:9"><span>Wide 16:9</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Voice</legend>
+          <div class="voice-row">
+            <div class="voice-control recap-voice" data-role="narrator">
+              <span class="voice-role">Narrator</span>
+              <button class="voice-pill" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span class="voice-wave" aria-hidden="true"></span><span class="voice-picked">Choose a voice</span>
+              </button>
+            </div>
+            <div class="voice-control recap-voice" data-role="story" hidden>
+              <span class="voice-role">Story voice</span>
+              <button class="voice-pill" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span class="voice-wave" aria-hidden="true"></span><span class="voice-picked">Same as narrator</span>
+              </button>
+            </div>
+          </div>
+          <div class="voice-menu recap-menu" id="voice-menu" role="dialog" aria-label="Choose a voice" tabindex="-1" hidden>
+            <input id="voice-search" type="search" aria-label="Search voices" placeholder="Search voices…" autocomplete="off">
+            <div class="voice-options" id="voice-options"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Quality</legend>
+          <div class="chips">
+            <label><input type="radio" name="quality" value="standard" checked><span>Quick</span></label>
+            <label><input type="radio" name="quality" value="detailed"><span>Detailed</span></label>
+          </div>
+        </fieldset>
+        <button class="primary" id="write" type="submit">Write the script</button>
+        <p class="hint">Writing the script doesn't use any voice credits. You'll review it first.</p>
+      </form>
+      <p class="notice error" id="pick-error" role="alert" hidden></p>
+    </section>
+
+    <!-- 2. Review the script before spending voice credits -->
+    <section class="question" id="review" aria-labelledby="review-title" hidden>
+      <h2 id="review-title" tabindex="-1">Review your script</h2>
+      <label class="child-name">Title<input id="script-title" maxlength="80"></label>
+      <p class="voice-line" id="voice-line"></p>
+      <p class="hint" id="length-line" aria-live="polite"></p>
+      <ol class="scenes" id="scenes"></ol>
+      <label class="child-name">Closing line<input id="closing-line" maxlength="200"></label>
+      <details class="music-details">
+        <summary>Music</summary>
+        <input id="music-prompt" maxlength="300" aria-label="Music description">
+      </details>
+      <div class="result-actions">
+        <button class="primary" id="render" type="button">Render video</button>
+        <button id="regenerate" type="button">Regenerate</button>
+        <button id="back-to-pick" type="button">Change moments</button>
+      </div>
+      <p class="notice error" id="review-error" role="alert" hidden></p>
+    </section>
+
+    <!-- 3. Rendering -->
+    <section class="progress" id="progress" role="status" hidden>
+      <progress id="progress-bar" aria-label="Making your recap"></progress>
+      <p id="progress-text"></p>
+    </section>
+
+    <!-- 4. Result -->
+    <section class="result" id="result" aria-labelledby="result-title" hidden>
+      <h2 id="result-title" tabindex="-1">Your recap</h2>
+      <p class="voice-line" id="result-voice"></p>
+      <ul class="notes" id="notes" aria-label="Notes"></ul>
+      <div id="result-preview"></div>
+      <div class="result-actions">
+        <a class="primary" id="download" download>Download</a>
+        <button id="save-library" type="button">Save to Library…</button>
+        <button id="edit-again" type="button">Edit script</button>
+        <button id="start-over" type="button">New recap</button>
+      </div>
+      <p class="notice" id="library-status" role="status" hidden></p>
+      <div id="storybook" class="recap-book" hidden></div>
+    </section>
+  </main>
+</body>
+</html>
