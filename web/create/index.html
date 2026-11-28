@@ -112,6 +112,26 @@
           </div>
           <p id="quality-hint" aria-live="polite" hidden></p>
         </fieldset>
+        <label class="custom-instructions" for="style-instructions">Custom instructions</label>
+        <textarea id="style-instructions" rows="3" maxlength="500" placeholder="Make it a bedtime story about our trip to Sentosa"></textarea>
+        <fieldset id="genre-settings" hidden>
+          <legend>Genre</legend>
+          <div class="chips" id="genre-chips"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Image style</legend>
+          <div class="chips" id="image-style-chips"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Colour palette</legend>
+          <div class="palette-controls">
+            <div id="palette-swatches"></div>
+            <select id="palette-preset" aria-label="Colour palette preset">
+              <option value="auto">From uploads</option>
+              <option value="custom" hidden>Custom</option>
+            </select>
+          </div>
+        </fieldset>
         <button class="primary" id="build" type="submit">Make it</button>
       </form>
       <p class="notice error" id="build-error" role="alert" hidden></p>

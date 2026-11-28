@@ -104,7 +104,8 @@ a.back { margin: 0 0 .15rem; padding-inline: 0; border: 0; background: transpare
 .option small { color: var(--muted); font-size: .75rem; font-weight: 400; }
 .create .option[aria-pressed="true"] { border-color: var(--mint); background: var(--green); }
 .intent { display: flex; gap: .4rem; }
-.create input:not([type="radio"], [type="file"]) {
+.create input:not([type="radio"], [type="file"], [type="color"]),
+#style-instructions, #palette-preset {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -140,3 +141,9 @@ a.back { margin: 0 0 .15rem; padding-inline: 0; border: 0; background: transpare
 #result-preview article { display: grid; gap: .65rem; }
 .result-actions { margin-top: .75rem; }
 .result-actions button, .result-actions a { font-size: .84rem; }
+
+.custom-instructions { display: block; margin-bottom: .4rem; font-size: .9rem; font-weight: 650; }
+#style-instructions { margin-bottom: .8rem; font: inherit; resize: vertical; }
+.palette-controls, #palette-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+#palette-preset { width: auto; min-height: 44px; }
+#palette-swatches input { width: 44px; height: 44px; padding: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }

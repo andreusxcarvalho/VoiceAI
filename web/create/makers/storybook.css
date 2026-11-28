@@ -7,7 +7,7 @@
   padding: clamp(12px, 3vw, 28px);
   border: 1px solid #ded3eb;
   border-radius: 28px;
-  background: #eee5f8;
+  background: var(--book-accent, #eee5f8);
   color: var(--book-ink);
   text-align: center;
 }
@@ -20,7 +20,7 @@
 .sk-book__sheet {
   padding: clamp(12px, 3vw, 28px);
   border-radius: 22px;
-  background: #fff8ed;
+  background: var(--book-paper, #fff8ed);
   box-shadow: 0 8px 22px #41215c18;
 }
 
@@ -52,13 +52,14 @@
   max-height: 420px;
   border-radius: 16px;
   object-fit: cover;
+  filter: var(--book-filter, none);
   background: #f1e8dc;
 }
 
 .sk-book__copy {
   margin: 0.65em 0 0;
   color: var(--book-ink);
-  font: 700 clamp(28px, 4vw, 38px)/1.36 "Comic Neue", "Chalkboard SE", "Comic Sans MS", Georgia, serif;
+  font: 700 clamp(28px, 4vw, 38px)/1.36 var(--book-font, "Comic Neue", "Chalkboard SE", "Comic Sans MS", Georgia, serif);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -71,6 +72,7 @@ h2.sk-book__copy {
 .sk-book__word--active {
   border-radius: 0.2em;
   background: #ffd867;
+  color: var(--book-highlight-ink, inherit);
   outline: 2px solid #ffd867;
   box-decoration-break: clone;
 }
@@ -91,7 +93,7 @@ h2.sk-book__copy {
   border: 1px solid #c5b3dc;
   border-radius: 999px;
   background: #fff;
-  color: var(--book-ink);
+  color: var(--book-control-ink, var(--book-ink));
   font: 700 16px/1.2 system-ui, sans-serif;
   cursor: pointer;
 }
@@ -121,7 +123,7 @@ h2.sk-book__copy {
 .sk-book button[aria-label="■ Stop reading"],
 .sk-book button[aria-pressed="true"] {
   background: var(--book-action);
-  color: #fff;
+  color: var(--book-action-ink, #fff);
 }
 
 .sk-book__dots button {
@@ -134,7 +136,7 @@ h2.sk-book__copy {
 
 .sk-book__dots button[aria-current="page"] {
   background: var(--book-action);
-  color: #fff;
+  color: var(--book-action-ink, #fff);
 }
 
 .sk-book__status {
@@ -196,8 +198,9 @@ h2.sk-book__copy {
     break-after: page;
     padding: 0;
     border-radius: 0;
-    background: #fff;
+    background: var(--book-paper, #fff);
     box-shadow: none;
+    print-color-adjust: exact;
   }
 
   .sk-book .sk-book__sheet:last-child {
@@ -217,4 +220,36 @@ h2.sk-book__copy {
   .sk-book__status {
     display: none !important;
   }
+}
+
+.sk-book[data-image-style="Crayon"] .sk-book__sheet {
+  background-image: repeating-linear-gradient(115deg, #66452412 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(18deg, #fff8 0 1px, transparent 1px 7px);
+}
+
+.sk-book[data-image-style="Comic"] .sk-book__sheet,
+.sk-book[data-image-style="Comic"] .sk-book__picture {
+  border: 3px solid var(--book-ink);
+}
+
+.sk-book[data-image-style="Comic"] .sk-book__copy {
+  position: relative;
+  margin: 1rem .2rem .65rem;
+  padding: .45rem .65rem;
+  border: 3px solid var(--book-ink);
+  border-radius: 1.25rem;
+  background: var(--book-paper, #fff);
+}
+
+.sk-book[data-image-style="Comic"] .sk-book__copy::after {
+  position: absolute;
+  bottom: -.55rem;
+  left: 22%;
+  width: .8rem;
+  height: .8rem;
+  border-right: 3px solid var(--book-ink);
+  border-bottom: 3px solid var(--book-ink);
+  background: inherit;
+  content: "";
+  transform: rotate(45deg);
 }

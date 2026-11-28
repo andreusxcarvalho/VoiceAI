@@ -1,8 +1,12 @@
+import { GENRES, IMAGE_STYLES, PALETTES, isHexColour } from "./style-options.js";
+import { dominantColours, sampleColours } from "./palette.js";
 import { makeCollage } from "./makers/collage.js";
-import { renderStorybook } from "./makers/storybook.js";
+import { applyBookStyle, renderStorybook } from "./makers/storybook.js";
 import { makeVideo } from "./makers/video.js";
 
 const MAX_FILES = 20;
+const STYLE_KEY = "sidekick.create.style";
+const STYLE_QUESTION = "Any special style or instructions?";
 const VOICE_KEY = "sidekick.create.voice";
 const FIRST_QUESTION = "Lovely! What would you like to make? A collage, a storybook for kids, or a video for socials?";
 const FOLLOW_UP_QUESTIONS = {
@@ -23,6 +27,23 @@ const mic = byId("mic");
 const preview = byId("result-preview");
 const download = byId("download");
 const uploads = [];
+const instructions = byId("style-instructions");
+const palettePreset = byId("palette-preset");
+const swatches = byId("palette-swatches");
+
+let savedStyle = {};
+try { savedStyle = JSON.parse(localStorage.getItem(STYLE_KEY)) || {}; } catch {}
+let imageStyle = Object.hasOwn(IMAGE_STYLES, savedStyle.imageStyle) ? savedStyle.imageStyle : "Photo";
+const genres = { story: "", video: "" };
+for (const [type, choices] of Object.entries(GENRES)) {
+  if (choices.includes(savedStyle.genres?.[type])) genres[type] = savedStyle.genres[type];
+}
+instructions.value = typeof savedStyle.instructions === "string" ? savedStyle.instructions.slice(0, 500) : "";
+let palette = Array.isArray(savedStyle.palette) && savedStyle.palette.length === 5 && savedStyle.palette.every(isHexColour)
+  ? savedStyle.palette : [...PALETTES.Mono];
+let paletteMode = Object.hasOwn(PALETTES, savedStyle.paletteMode) || savedStyle.paletteMode === "custom"
+  ? savedStyle.paletteMode : "auto";
+let paletteRun = 0;
 let kind;
 let screen = "edit";
 let resultUrl;
@@ -120,6 +141,78 @@ function updateScreen() {
   byId("choose").disabled = uploads.length >= MAX_FILES;
 }
 
+function saveStyle() {
+  try {
+    localStorage.setItem(STYLE_KEY, JSON.stringify({
+      instructions: instructions.value, imageStyle, genres, palette, paletteMode,
+    }));
+  } catch {}
+}
+
+function renderChips(id, name, values, selected, change) {
+  const container = byId(id);
+  container.replaceChildren(...values.map(value => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    const caption = document.createElement("span");
+    input.type = "radio";
+    input.name = name;
+    input.value = value;
+    input.checked = value === selected;
+    caption.textContent = value === "Photo" ? "Photo (as is)" : value || "Any";
+    input.addEventListener("change", () => {
+      change(value);
+      saveStyle();
+    });
+    label.append(input, caption);
+    return label;
+  }));
+}
+
+function renderPalette() {
+  palettePreset.value = paletteMode;
+  swatches.replaceChildren(...palette.map((colour, index) => {
+    const input = document.createElement("input");
+    input.type = "color";
+    input.value = colour;
+    input.setAttribute("aria-label", `Palette colour ${index + 1}`);
+    input.addEventListener("input", () => {
+      palette[index] = input.value;
+      paletteMode = palettePreset.value = "custom";
+      saveStyle();
+    });
+    return input;
+  }));
+}
+
+async function refreshPalette() {
+  const run = ++paletteRun;
+  if (paletteMode !== "auto") return;
+  await Promise.all(uploads.map(({ poster }) => poster));
+  if (run !== paletteRun || paletteMode !== "auto") return;
+  const colours = dominantColours(uploads.flatMap(({ colours }) => colours || []));
+  palette = colours.length ? colours : [...PALETTES.Mono];
+  renderPalette();
+  saveStyle();
+}
+
+for (const name of Object.keys(PALETTES)) palettePreset.add(new Option(name, name));
+palettePreset.addEventListener("change", () => {
+  paletteMode = palettePreset.value;
+  if (paletteMode === "auto") {
+    void refreshPalette();
+    return;
+  }
+  palette = [...PALETTES[paletteMode]];
+  renderPalette();
+  saveStyle();
+});
+instructions.addEventListener("input", saveStyle);
+renderPalette();
+renderChips("image-style-chips", "imageStyle", Object.keys(IMAGE_STYLES), imageStyle, value => {
+  imageStyle = value;
+});
+
 function selectKind(value) {
   kind = value;
   options.forEach((button) => {
@@ -128,6 +221,17 @@ function selectKind(value) {
     byId(`${button.dataset.kind}-settings`).hidden = !selected;
   });
   followUp.hidden = !kind;
+  instructions.placeholder = {
+    story: "Make it a bedtime story about our trip to Sentosa",
+    video: "Focus on our day at the beach",
+    collage: "Any special style or instructions?",
+  }[kind] || "";
+  const choices = GENRES[kind];
+  byId("genre-settings").hidden = !choices;
+  if (choices) renderChips("genre-chips", "genre", ["", ...choices], genres[kind], value => {
+    genres[kind] = value;
+  });
+  mic.setAttribute("aria-label", kind ? "Speak custom instructions" : "Speak your answer");
   byId("quality-settings").hidden = kind !== "story" && kind !== "video";
   intentText.placeholder = kind === "story" ? "Or tell Sidekick your child’s name…" :
     kind ? "Or tell Sidekick your choice…" : "Or tell Sidekick what you want…";
@@ -136,7 +240,7 @@ function selectKind(value) {
   stopVoice();
   if (kind) {
     unlockVoice();
-    speak(FOLLOW_UP_QUESTIONS[kind]);
+    speak(`${FOLLOW_UP_QUESTIONS[kind]} ${STYLE_QUESTION}`);
   }
 }
 
@@ -183,7 +287,7 @@ async function makePreview(file) {
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(media, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.78);
+    return { src: canvas.toDataURL("image/jpeg", 0.78), colours: sampleColours(canvas) };
   } finally {
     if (video) {
       media.removeAttribute("src");
@@ -222,7 +326,8 @@ function addFiles(files) {
     }
     tile.append(remove);
     byId("media-list").append(tile);
-    const item = { file, poster: makePreview(file).then((src) => {
+    const item = { file, poster: makePreview(file).then(({ src, colours }) => {
+      item.colours = colours;
       const image = new Image();
       image.src = src;
       image.alt = file.name;
@@ -241,6 +346,7 @@ function addFiles(files) {
     uploads.push(item);
     remove.addEventListener("click", () => {
       uploads.splice(uploads.indexOf(item), 1);
+      void refreshPalette();
       const next = tile.nextElementSibling || tile.previousElementSibling;
       tile.remove();
       if (!uploads.length) selectKind();
@@ -252,6 +358,7 @@ function addFiles(files) {
   }
   updateScreen();
   if (firstUpload && uploads.length) speak(FIRST_QUESTION);
+  void refreshPalette();
 }
 
 async function request(endpoint, body, blob = false, signal) {
@@ -302,14 +409,21 @@ function silentAudio() {
   return new Blob([bytes], { type: "audio/wav" });
 }
 
-function storyDownload(story, images) {
+function storyDownload(story, images, treatment) {
   const doc = document.implementation.createHTMLDocument(story.title);
   doc.documentElement.lang = "en";
   const viewport = doc.createElement("meta");
   viewport.name = "viewport";
   viewport.content = "width=device-width, initial-scale=1";
   const style = doc.createElement("style");
-  style.textContent = "body{max-width:38rem;margin:auto;padding:1rem;font:1.125rem/1.6 system-ui}img{display:block;max-width:100%;max-height:65vh;border-radius:.6rem} section{margin:2rem 0}";
+  style.textContent = `
+    body { max-width: 38rem; margin: auto; padding: 1rem; font: 1.125rem/1.6 var(--book-font, system-ui); color: var(--book-ink, #392e49); background: var(--book-paper, #fff8ed); }
+    img { display: block; max-width: 100%; max-height: 65vh; border-radius: .6rem; filter: var(--book-filter, none); }
+    section { margin: 2rem 0; padding: 1rem; border: 2px solid var(--book-accent, #eee5f8); border-radius: 1rem; }
+    [data-image-style="Crayon"] section { background-image: repeating-linear-gradient(115deg, #66452412 0 1px, transparent 1px 5px); }
+    [data-image-style="Comic"] section p { border: 3px solid currentColor; border-radius: 1.25rem; padding: .6rem; }
+  `;
+  applyBookStyle(doc.body, treatment);
   doc.head.append(viewport, style);
   const title = doc.createElement("h1");
   title.textContent = story.title;
@@ -345,6 +459,13 @@ async function build(settings) {
 
   try {
     let blob, filename, title, media;
+    await refreshPalette();
+    const style = {
+      instructions: instructions.value.trim() || undefined,
+      genre: genres[kind] || undefined,
+      imageStyle,
+      palette: [...palette],
+    };
     const quality = settings.get("quality");
     const files = uploads.map(({ file }) => file);
     const images = await Promise.all(uploads.map(({ poster }) => poster));
@@ -358,7 +479,7 @@ async function build(settings) {
         const poster = await fetch(images[index]).then((response) => response.blob());
         return new File([poster], `${file.name}.jpg`, { type: poster.type });
       }));
-      blob = await makeCollage(collageFiles, { layout: settings.get("layout") });
+      blob = await makeCollage(collageFiles, { layout: settings.get("layout"), style });
       filename = "sidekick-collage.png";
       title = "Your collage";
       media = new Image();
@@ -372,25 +493,27 @@ async function build(settings) {
         childName: childName || undefined,
         language: settings.get("language"),
         quality,
+        style,
       });
       const storyContainer = document.createElement("div");
       preview.append(storyContainer);
       renderStorybook(storyContainer, story, images, {
+        style,
         narrate: async (text) => {
           stopVoice();
           return await narrate(text, storyContainer) || silentAudio();
         },
       });
-      blob = storyDownload(story, images);
+      blob = storyDownload(story, images, style);
       filename = "sidekick-storybook.html";
       title = "Your storybook";
     } else {
       setProgress("Writing your video script…");
-      const { script, captions } = await request("script", { images, style: "social", quality });
+      const { script, captions } = await request("script", { images, style, quality });
       setProgress("Recording your voiceover…");
       const narrationAudio = await narrate(script);
       setProgress("Rendering video…");
-      blob = await makeVideo(files, { narrationAudio, captions, aspect: settings.get("aspect") });
+      blob = await makeVideo(files, { narrationAudio, captions, aspect: settings.get("aspect"), style });
       filename = "sidekick-video.webm";
       title = "Your video";
       media = document.createElement("video");
@@ -432,11 +555,16 @@ function clearResult() {
 function startEditing(reset) {
   clearResult();
   selectKind();
+  const customInstructions = instructions.value;
   followUp.reset();
+  instructions.value = customInstructions;
+  renderPalette();
+  for (const input of byId("image-style-chips").querySelectorAll("input")) input.checked = input.value === imageStyle;
   updateQualityHint();
   intent.reset();
   if (reset) {
     uploads.length = 0;
+    void refreshPalette();
     byId("media-list").replaceChildren();
     notice("upload-error");
   }
@@ -553,7 +681,7 @@ voiceToggle.addEventListener("click", () => {
   updateVoiceToggle();
   if (voiceEnabled) {
     unlockVoice();
-    if (screen === "edit" && uploads.length) speak(FOLLOW_UP_QUESTIONS[kind] || FIRST_QUESTION);
+    if (screen === "edit" && uploads.length) speak(kind ? `${FOLLOW_UP_QUESTIONS[kind]} ${STYLE_QUESTION}` : FIRST_QUESTION);
   } else {
     stopVoice();
   }
@@ -581,7 +709,14 @@ if (recognition) {
   recognition.onresult = (event) => {
     listening = false;
     if (screen !== "edit" || !uploads.length) return;
-    intentText.value = event.results[0][0].transcript;
+    const answer = event.results[0][0].transcript;
+    if (kind) {
+      instructions.value = answer.trim().slice(0, 500);
+      saveStyle();
+      instructions.focus();
+      return;
+    }
+    intentText.value = answer;
     intent.requestSubmit();
   };
   recognition.onerror = ({ error }) => {

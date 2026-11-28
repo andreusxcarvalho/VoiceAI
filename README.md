@@ -82,8 +82,12 @@ Set `OPENAI_API_KEY` in `.env` to generate children's stories and social video s
 
 - `GET /api/create/status` reports which keys are configured.
 - `POST /api/create/story` takes `images`, `audience: "kids"`, and optional `childName` and `language`. It uses the first 12 images in order and returns a title and one page per image.
-- `POST /api/create/script` takes `images` and `style: "social"`. It returns a short voiceover script, one caption per image, and hashtags.
+- `POST /api/create/script` takes `images`. It returns a short voiceover script, one caption per image, and hashtags.
 - `POST /api/create/narrate` takes `text` of up to 2,500 characters and an optional `voiceId`. It returns MP3 audio.
+
+Replace the placeholder heading in [server/prompts/create-system.md](server/prompts/create-system.md) with the owner system prompt. Express reads it at startup. For the Site worker, run `npm --prefix site run sync-prompt` from the repo root before building and commit the resulting `site/worker/create-system-prompt.ts`.
+
+Both text endpoints accept an optional `style` object with `instructions` (up to 500 characters), `genre` (from the choices for that format), `imageStyle` (from the studio choices), and `palette` (up to six `#RRGGBB` colours). The script endpoint still accepts `style: "social"` from older clients.
 
 The story and script endpoints accept 1–20 base64 JPEG or PNG data URLs, up to 4 MiB per image and 25 MiB per JSON request. Both accept a `quality` field. If you omit `quality`, `detailed: true` selects Detailed. Otherwise, the default is Quick.
 

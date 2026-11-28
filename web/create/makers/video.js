@@ -1,5 +1,7 @@
 import { drawCover, isVideoFile, openVideo } from "./collage.js";
 
+import { filterFor, paletteFor, readableColour } from "./theme.js";
+
 const DIMENSIONS = {
   "9:16": [1080, 1920],
   "1:1": [1080, 1080],
@@ -14,7 +16,7 @@ const FORMATS = [
   "video/mp4",
 ];
 
-function drawCaption(context, text, width, height) {
+function drawCaption(context, text, width, height, colour) {
   if (!text?.trim()) return;
 
   const fontSize = 54;
@@ -44,37 +46,50 @@ function drawCaption(context, text, width, height) {
   shade.addColorStop(1, "#151124d9");
   context.fillStyle = shade;
   context.fillRect(0, top - 150, width, height - top + 150);
-  context.fillStyle = "#fff";
+  context.fillStyle = colour || "#fff";
+  context.strokeStyle = "#151124";
+  context.lineWidth = 5;
+  context.lineJoin = "round";
   context.shadowColor = "#000";
   context.shadowBlur = 10;
   context.shadowOffsetY = 3;
   context.textAlign = "center";
-  lines.forEach((caption, index) => context.fillText(caption, width / 2, top + index * spacing, maxWidth));
+  lines.forEach((caption, index) => {
+    const y = top + index * spacing;
+    if (colour) context.strokeText(caption, width / 2, y, maxWidth);
+    context.fillText(caption, width / 2, y, maxWidth);
+  });
   context.restore();
 }
 
-function drawSlide(context, slide, elapsed, width, height) {
+function drawSlide(context, slide, elapsed, width, height, treatment) {
   const progress = Math.min(1, elapsed / slide.duration);
   const zoom = slide.video ? 1 : 1.035 + 0.12 * progress;
   const pan = slide.video ? 0.5 : slide.index % 2 === 0 ? 0.2 + 0.6 * progress : 0.8 - 0.6 * progress;
+  context.filter = treatment.filter;
   drawCover(context, slide.image, 0, 0, width, height, zoom, pan);
-  drawCaption(context, slide.caption, width, height);
+  context.filter = "none";
+  drawCaption(context, slide.caption, width, height, treatment.caption);
 }
 
-function drawOutro(context, width, height) {
+function drawOutro(context, width, height, treatment) {
   const background = context.createLinearGradient(0, 0, width, height);
-  background.addColorStop(0, "#26183e");
-  background.addColorStop(1, "#63468b");
+  background.addColorStop(0, treatment.outroStart);
+  background.addColorStop(1, treatment.outroEnd);
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
-  context.fillStyle = "#fff8f0";
+  context.fillStyle = treatment.outroInk;
+  context.strokeStyle = treatment.outroInk === "#000000" ? "#ffffff" : "#000000";
+  context.lineWidth = 4;
+  context.lineJoin = "round";
   context.font = "bold 82px system-ui, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
+  if (treatment.outroStroke) context.strokeText("Made with Sidekick", width / 2, height / 2, width * 0.84);
   context.fillText("Made with Sidekick", width / 2, height / 2, width * 0.84);
 }
 
-export async function makeVideo(files, { narrationAudio, captions = [], aspect = "9:16" } = {}) {
+export async function makeVideo(files, { narrationAudio, captions = [], aspect = "9:16", style } = {}) {
   if (typeof MediaRecorder !== "function" || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
     throw new Error("This browser does not support MediaRecorder canvas recording.");
   }
@@ -86,6 +101,15 @@ export async function makeVideo(files, { narrationAudio, captions = [], aspect =
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { alpha: false });
+  const [background, accent, text, , caption] = paletteFor(style);
+  const treatment = {
+    filter: filterFor(style),
+    caption: caption || accent || background,
+    outroStart: background || "#26183e",
+    outroEnd: accent || background || "#63468b",
+    outroInk: background ? readableColour(background, text) : "#fff8f0",
+    outroStroke: Boolean(background),
+  };
   const slides = [];
   let audioContext;
   let audioSource;
@@ -149,7 +173,7 @@ export async function makeVideo(files, { narrationAudio, captions = [], aspect =
       }
     }
 
-    drawSlide(context, slides[0], 0, width, height);
+    drawSlide(context, slides[0], 0, width, height, treatment);
     stream = canvas.captureStream(30);
     for (const track of audioDestination?.stream.getAudioTracks() ?? []) stream.addTrack(track);
     const mimeType = FORMATS.find(format => MediaRecorder.isTypeSupported(format));
@@ -194,21 +218,21 @@ export async function makeVideo(files, { narrationAudio, captions = [], aspect =
               resolve();
               return;
             }
-            drawOutro(context, width, height);
+            drawOutro(context, width, height, treatment);
           } else {
             if (slide.video && !slide.started) {
               slide.started = true;
               slide.video.play().catch(reject);
             }
             const slideTime = Math.max(0, elapsed - slideStart);
-            drawSlide(context, slide, slideTime, width, height);
+            drawSlide(context, slide, slideTime, width, height, treatment);
             const nextSlide = slides[currentIndex + 1];
             const fade = Math.min(FADE_DURATION, slide.duration / 2);
             const fadeStart = slide.duration - fade;
             if (nextSlide && slideTime > fadeStart) {
               context.save();
               context.globalAlpha = (slideTime - fadeStart) / fade;
-              drawSlide(context, nextSlide, 0, width, height);
+              drawSlide(context, nextSlide, 0, width, height, treatment);
               context.restore();
             }
           }

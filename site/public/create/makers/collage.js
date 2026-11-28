@@ -1,3 +1,5 @@
+import { filterFor, paletteFor, readableColour } from "./theme.js";
+
 const WIDTH = 2048;
 const MARGIN = 64;
 const GUTTER = 32;
@@ -122,7 +124,7 @@ function mosaic(count) {
   };
 }
 
-function drawPolaroid(context, image, tile, file, index) {
+function drawPolaroid(context, image, tile, file, index, frameColour, ink, filter) {
   const { x, y, width, height } = tile;
   const frame = width * 0.055;
   const caption = width * 0.15;
@@ -132,14 +134,16 @@ function drawPolaroid(context, image, tile, file, index) {
   context.save();
   context.translate(x + width / 2, y + height / 2);
   context.rotate(angle * Math.PI / 180);
-  context.fillStyle = "#fffcf8";
+  context.fillStyle = frameColour;
   context.shadowColor = "#4b281c44";
   context.shadowBlur = width * 0.05;
   context.shadowOffsetY = width * 0.023;
   context.fillRect(-width / 2, -height / 2, width, height);
   context.shadowColor = "transparent";
+  context.filter = filter;
   drawCover(context, image, -width / 2 + frame, -height / 2 + frame, width - 2 * frame, height - frame - caption);
-  context.fillStyle = "#5d4b42";
+  context.filter = "none";
+  context.fillStyle = ink;
   context.font = `${frame * 0.8}px Georgia`;
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -147,7 +151,7 @@ function drawPolaroid(context, image, tile, file, index) {
   context.restore();
 }
 
-export async function makeCollage(files, { layout = "grid" } = {}) {
+export async function makeCollage(files, { layout = "grid", style } = {}) {
   if (!files.length) throw new Error("Add at least one photo or video to make a collage.");
   if (!["grid", "polaroid", "mosaic"].includes(layout)) throw new Error("Choose a collage layout.");
 
@@ -160,15 +164,29 @@ export async function makeCollage(files, { layout = "grid" } = {}) {
   canvas.width = WIDTH;
   canvas.height = height;
   const context = canvas.getContext("2d");
-  context.fillStyle = polaroid ? "#edcab2" : "#f4ede7";
+  const [background, frame, text] = paletteFor(style);
+  const frameColour = frame || "#fffcf8";
+  const ink = frame ? readableColour(frame, text) : "#5d4b42";
+  const filter = filterFor(style);
+  context.fillStyle = background || (polaroid ? "#edcab2" : "#f4ede7");
   context.fillRect(0, 0, WIDTH, height);
 
   for (const [index, file] of files.entries()) {
     const { image, close } = await openFrame(file);
     try {
       const tile = tiles[index];
-      if (polaroid) drawPolaroid(context, image, tile, file, index);
-      else drawCover(context, image, tile.x, tile.y, tile.width, tile.height);
+      if (polaroid) {
+        drawPolaroid(context, image, tile, file, index, frameColour, ink, filter);
+      } else {
+        const border = frame ? 6 : 0;
+        if (border) {
+          context.fillStyle = frameColour;
+          context.fillRect(tile.x, tile.y, tile.width, tile.height);
+        }
+        context.filter = filter;
+        drawCover(context, image, tile.x + border, tile.y + border, tile.width - 2 * border, tile.height - 2 * border);
+        context.filter = "none";
+      }
     } finally {
       close();
     }
