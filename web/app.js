@@ -446,6 +446,7 @@ async function handleEvent(call, event) {
       break;
     case EVENT.userDone:
       addTranscript(call, "user", event.item_id, event.transcript);
+      recordTurn(call.history, "user", event.transcript);
       break;
     case EVENT.userFailed:
       setStatus(event.error?.message || "Could not transcribe your speech.", "error");
@@ -455,6 +456,7 @@ async function handleEvent(call, event) {
       break;
     case EVENT.assistantDone:
       addTranscript(call, "assistant", event.item_id, event.transcript);
+      recordTurn(call.history, "assistant", event.transcript);
       break;
     case EVENT.playbackStarted:
       setStatus("Sidekick is speaking…");
@@ -469,6 +471,7 @@ async function handleEvent(call, event) {
       break;
     case EVENT.responseDone:
       await finishResponse(call, event.response);
+      dispatchPrompts(call);
       break;
     case EVENT.error:
       call.waitingForResponse = false;
@@ -496,7 +499,7 @@ function stopCall(message = "Stopped", state = "idle") {
   void updateCamera();
 }
 
-async function startCall() {
+async function startCall(initialPrompt) {
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
     setStatus("Open Sidekick over HTTPS in a browser with microphone access.", "error");
     return;
@@ -506,6 +509,8 @@ async function startCall() {
     abort: new AbortController(),
     frameTime: -Infinity,
     lines: new Map(),
+    prompts: [initialPrompt || { greeting: true }],
+    history: newSession(),
   };
   currentCall = call;
   callButton.textContent = "Stop";
@@ -553,6 +558,8 @@ async function startCall() {
       clearTimeout(call.connectionTimer);
       lookButton.disabled = false;
       setStatus("Listening");
+      call.ready = true;
+      dispatchPrompts(call);
     };
     channel.onclose = () => {
       if (currentCall === call) stopCall("Voice connection closed. Tap Start to reconnect.", "error");
@@ -606,5 +613,104 @@ window.addEventListener("pagehide", () => {
 });
 window.addEventListener("pageshow", updateCamera);
 
+function loadHistory() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory() {
+  sessions = sessions.filter((session) => session.turns.length).slice(0, MAX_SESSIONS);
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions));
+  } catch (error) {
+    console.warn("Could not save history.", error);
+  }
+  renderHistory();
+}
+
+function newSession() {
+  const session = { id: String(Date.now()), startedAt: Date.now(), title: "", turns: [] };
+  sessions.unshift(session);
+  return session;
+}
+
+function recordTurn(session, role, text) {
+  if (!session || !text?.trim()) return;
+  session.turns.push({ role, text: text.trim(), at: Date.now() });
+  if (!session.title && role === "user") session.title = text.trim().slice(0, 40);
+  saveHistory();
+}
+
+function renderHistory() {
+  const items = sessions.filter((session) => session.turns.length);
+  historyEmpty.hidden = items.length > 0;
+  historyList.replaceChildren(...items.map((session) => {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "history-item";
+    const live = currentCall?.history === session ? " · Live" : "";
+    button.textContent = (session.title || "Conversation") + live;
+    const meta = document.createElement("small");
+    meta.textContent = new Date(session.startedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + " · " + session.turns.length + " turns";
+    const detail = document.createElement("ol");
+    detail.className = "history-detail";
+    detail.hidden = true;
+    detail.append(...session.turns.map((turn) => {
+      const line = document.createElement("li");
+      line.textContent = (turn.role === "user" ? "You: " : BRAND + ": ") + turn.text;
+      return line;
+    }));
+    button.addEventListener("click", () => { detail.hidden = !detail.hidden; });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "history-delete";
+    remove.setAttribute("aria-label", "Delete conversation");
+    remove.textContent = "×";
+    remove.addEventListener("click", () => {
+      sessions = sessions.filter((item) => item !== session);
+      saveHistory();
+    });
+    row.append(button, remove, meta, detail);
+    return row;
+  }));
+}
+
+function askForLook(call) {
+  call.queuedLook = false;
+  call.prompts.push({ requireFrame: true });
+  dispatchPrompts(call);
+}
+
+function setSidebar(open) {
+  sidebar.classList.toggle("is-open", open);
+  backdrop.hidden = !open;
+  openSidebar.setAttribute("aria-expanded", String(open));
+}
+
+openSidebar?.addEventListener("click", () => setSidebar(true));
+closeSidebar?.addEventListener("click", () => setSidebar(false));
+backdrop?.addEventListener("click", () => setSidebar(false));
+newChat?.addEventListener("click", () => {
+  clearTranscript(currentCall);
+  if (currentCall) currentCall.history = newSession();
+  setSidebar(false);
+});
+suggestions.querySelectorAll("button[data-prompt]").forEach((button) => {
+  button.addEventListener("click", () => queuePrompt({ text: button.dataset.prompt }));
+});
+composer.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = message.value.trim();
+  if (!text) return;
+  message.value = "";
+  queuePrompt({ text });
+});
+
 void updateCamera();
 renderMemories();
+renderHistory();

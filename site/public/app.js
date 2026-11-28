@@ -33,20 +33,37 @@ const ITEM = {
 const FRAME_INTERVAL_MS = 1_500;
 const POLL_INTERVAL_MS = 1_000;
 const FRAME_WIDTH = 640;
-const SCRAPBOOK_KEY = "jalan.scrapbook";
+const BRAND = document.title.split(" · ")[0];
+const SCRAPBOOK_KEY = "sidekick.scrapbook";
+const HISTORY_KEY = "sidekick.history";
 const MAX_MEMORIES = 20;
+const MAX_SESSIONS = 30;
 const JPEG_PREFIX = "data:image/jpeg;base64,";
+const GREETING = 'Say only one short greeting asking what the user would like to show you. In English, say "What would you like to show me?"';
 
 const callButton = document.querySelector("#call");
 const lookButton = document.querySelector("#look");
+const composer = document.querySelector("#composer");
+const message = document.querySelector("#message");
+const chat = document.querySelector("#chat");
+const welcome = document.querySelector("#welcome");
+const suggestions = document.querySelector("#suggestions");
 const status = document.querySelector("#status");
 const video = document.querySelector("#phone-camera");
 const image = document.querySelector("#xiao-camera");
 const cameraMessage = document.querySelector("#camera-message");
 const cameraInputs = document.querySelectorAll('input[name="camera"]');
+const viewfinder = document.querySelector("#viewfinder");
 const speaker = document.querySelector("#speaker");
 const transcript = document.querySelector("#transcript");
-const transcriptEmpty = document.querySelector("#transcript-empty");
+const transcriptPanel = document.querySelector("#transcript-panel");
+const sidebar = document.querySelector("#sidebar");
+const openSidebar = document.querySelector("#open-sidebar");
+const closeSidebar = document.querySelector("#close-sidebar");
+const backdrop = document.querySelector("#backdrop");
+const newChat = document.querySelector("#new-chat");
+const historyList = document.querySelector("#history");
+const historyEmpty = document.querySelector("#history-empty");
 const scrapbook = document.querySelector("#memories");
 const scrapbookEmpty = document.querySelector("#scrapbook-empty");
 const canvas = document.createElement("canvas");
@@ -55,6 +72,10 @@ const context = canvas.getContext("2d");
 let currentCall = null;
 let camera = null;
 let memories = loadMemories();
+let sessions = loadHistory();
+
+document.querySelector("#wordmark").textContent = BRAND;
+message.placeholder = "Ask " + BRAND + ", or tap the mic";
 
 function setStatus(message, state = "live") {
   status.textContent = message;
@@ -72,7 +93,7 @@ function stopTracks(stream) {
 
 async function updateCamera() {
   const source = document.querySelector('input[name="camera"]:checked').value;
-  const usePhone = source === "phone" && Boolean(currentCall?.mic);
+  const usePhone = source === "phone" && Boolean(currentCall);
   if (camera?.source === source && camera.usePhone === usePhone) return;
 
   clearTimeout(camera?.timer);
@@ -90,11 +111,12 @@ async function updateCamera() {
     return;
   }
   if (!usePhone) {
-    showCameraMessage("Start Jalan to turn on your camera.");
+    showCameraMessage("Camera off");
     return;
   }
 
   showCameraMessage("Opening your camera…");
+  preview.pending = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: "environment" } },
@@ -113,8 +135,11 @@ async function updateCamera() {
     stopTracks(preview.stream);
     video.srcObject = null;
     video.hidden = true;
-    showCameraMessage("Phone camera unavailable. You can still talk to Jalan.");
+    preview.failed = true;
+    showCameraMessage("Camera unavailable");
     setStatus("Phone camera unavailable. " + error.message, "error");
+  } finally {
+    preview.pending = false;
   }
 }
 
@@ -138,6 +163,7 @@ function pollImage(preview) {
 }
 
 function captureFrame(maxImageLength = Infinity) {
+  if (!camera) return null;
   const isPhone = camera.source === "phone";
   const source = isPhone ? video : image;
   const width = isPhone ? video.videoWidth : image.naturalWidth;
@@ -159,25 +185,41 @@ function send(call, event) {
   return true;
 }
 
-function attachFrame(call) {
-  const now = performance.now();
-  if (now - call.frameTime < FRAME_INTERVAL_MS) return call.frameCamera === camera;
-
+function captureForChannel(call) {
   const dataChannelLimit = call.peer.sctp?.maxMessageSize || 65_536;
-  const imageUrl = captureFrame(Math.min(dataChannelLimit, 131_072) - 512);
-  if (!imageUrl) return false;
-  if (!send(call, {
-    type: EVENT.createItem,
-    item: {
-      type: ITEM.message,
-      role: "user",
-      content: [{ type: ITEM.image, image_url: imageUrl }],
-    },
-  })) return false;
+  return captureFrame(Math.min(dataChannelLimit, 131_072) - 512);
+}
 
-  call.frameTime = now;
-  call.frameCamera = camera;
-  return true;
+function sendUserMessage(call, content) {
+  return send(call, {
+    type: EVENT.createItem,
+    item: { type: ITEM.message, role: "user", content },
+  });
+}
+
+function attachFrame(call) {
+  if (performance.now() - call.frameTime < FRAME_INTERVAL_MS) return;
+  const imageUrl = captureForChannel(call);
+  if (imageUrl && sendUserMessage(call, [{ type: ITEM.image, image_url: imageUrl }])) {
+    call.frameTime = performance.now();
+  }
+}
+
+function showConversation() {
+  chat.classList.remove("is-empty");
+  welcome.hidden = true;
+  suggestions.hidden = true;
+  transcriptPanel.hidden = false;
+  transcriptPanel.scrollTop = transcriptPanel.scrollHeight;
+}
+
+function clearTranscript(call) {
+  call?.lines.clear();
+  transcript.replaceChildren();
+  transcriptPanel.hidden = true;
+  chat.classList.add("is-empty");
+  welcome.hidden = false;
+  suggestions.hidden = false;
 }
 
 function addTranscript(call, role, id, text, append = false) {
@@ -186,49 +228,83 @@ function addTranscript(call, role, id, text, append = false) {
     const row = document.createElement("li");
     row.dataset.role = role;
     const name = document.createElement("strong");
-    name.textContent = role === "user" ? "You" : "Jalan";
+    name.className = role === "user" ? "visually-hidden" : "speaker-label";
+    name.textContent = role === "user" ? "You" : BRAND;
     line = document.createElement("p");
     row.append(name, line);
     transcript.append(row);
-    transcriptEmpty.hidden = true;
     call.lines.set(id, line);
   }
   line.textContent = append ? line.textContent + text : text;
-  transcript.scrollTop = transcript.scrollHeight;
+  showConversation();
 }
 
-function askForLook(call) {
-  if (call.responseId || call.waitingForResponse || call.runningTools) {
-    call.queuedLook = true;
-    setStatus("Look queued");
+function retryPrompt(call, delay) {
+  clearTimeout(call.promptTimer);
+  call.promptTimer = setTimeout(() => dispatchPrompts(call), delay);
+}
+
+function dispatchPrompts(call) {
+  if (currentCall !== call || !call.ready || call.responseId || call.waitingForResponse || call.toolBatches || call.hearingSpeech) return;
+  if (call.toolFollowUp) {
+    call.toolFollowUp = false;
+    requestResponse(call);
+    return;
+  }
+  const prompt = call.prompts[0];
+  if (!prompt) return;
+  const now = performance.now();
+  const throttleDelay = call.frameTime + FRAME_INTERVAL_MS - now;
+  if (throttleDelay > 0) {
+    retryPrompt(call, throttleDelay);
+    return;
+  }
+  prompt.expiresAt ??= now + 8_000;
+  let imageUrl;
+  try {
+    imageUrl = captureForChannel(call);
+  } catch (error) {
+    call.prompts.shift();
+    setStatus("Could not capture an image. " + error.message, "error");
+    if (call.prompts.length) retryPrompt(call, 0);
+    return;
+  }
+  if (!imageUrl && !camera?.failed && (camera?.pending || now < prompt.expiresAt)) {
+    setStatus("Waiting for the camera…");
+    retryPrompt(call, 120);
+    return;
+  }
+  call.prompts.shift();
+  if (!imageUrl && prompt.requireFrame) {
+    setStatus("Camera view unavailable. Check the selected camera and try again.", "error");
+    if (call.prompts.length) retryPrompt(call, 0);
     return;
   }
 
-  call.queuedLook = false;
-  try {
-    if (!attachFrame(call)) {
-      setStatus("Camera view unavailable. Try Look again when the preview is ready.", "error");
-      return;
-    }
-    const text = "What am I looking at?";
-    send(call, {
-      type: EVENT.createItem,
-      item: {
-        type: ITEM.message,
-        role: "user",
-        content: [{ type: ITEM.text, text }],
-      },
-    });
-    if (requestResponse(call)) addTranscript(call, "user", Symbol("look"), text);
-  } catch (error) {
-    setStatus("Could not capture an image. " + error.message, "error");
+  const content = [];
+  if (prompt.text) content.push({ type: ITEM.text, text: prompt.text });
+  if (imageUrl) content.push({ type: ITEM.image, image_url: imageUrl });
+  if (content.length && !sendUserMessage(call, content)) return;
+  if (imageUrl) call.frameTime = performance.now();
+  if (prompt.text) {
+    addTranscript(call, "user", Symbol("prompt"), prompt.text);
+    recordTurn(call.history, "user", prompt.text);
   }
+  requestResponse(call, prompt.greeting ? { instructions: GREETING } : undefined);
 }
 
-function requestResponse(call) {
-  call.waitingForResponse = send(call, { type: EVENT.createResponse });
+function requestResponse(call, response) {
+  call.waitingForResponse = send(call, { type: EVENT.createResponse, response });
   if (call.waitingForResponse) setStatus("Thinking…");
-  return call.waitingForResponse;
+}
+
+function queuePrompt(prompt) {
+  if (!currentCall) {
+    void startCall(prompt);
+    return;
+  }
+  currentCall.prompts.push(prompt);
+  dispatchPrompts(currentCall);
 }
 
 function loadMemories() {
@@ -325,7 +401,7 @@ async function runTool(call, item) {
 async function finishResponse(call, response) {
   if (call.responseId === response.id) call.responseId = null;
   if (response.status === "failed" || response.status === "incomplete") {
-    setStatus(response.status_details?.error?.message || "Jalan's response was interrupted.", "error");
+    setStatus(response.status_details?.error?.message || "Sidekick's response was interrupted.", "error");
   }
 
   const tools = response.status === "completed"
@@ -381,7 +457,7 @@ async function handleEvent(call, event) {
       addTranscript(call, "assistant", event.item_id, event.transcript);
       break;
     case EVENT.playbackStarted:
-      setStatus("Jalan is speaking…");
+      setStatus("Sidekick is speaking…");
       break;
     case EVENT.playbackStopped:
     case EVENT.playbackCleared:
@@ -422,7 +498,7 @@ function stopCall(message = "Stopped", state = "idle") {
 
 async function startCall() {
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-    setStatus("Open Jalan over HTTPS in a browser with microphone access.", "error");
+    setStatus("Open Sidekick over HTTPS in a browser with microphone access.", "error");
     return;
   }
 
@@ -459,7 +535,7 @@ async function startCall() {
       if (currentCall !== call) return;
       speaker.srcObject = streams[0] || new MediaStream([track]);
       speaker.play().catch(() => {
-        if (currentCall === call) setStatus("Tap Look to enable Jalan's audio.", "error");
+        if (currentCall === call) setStatus("Tap Look to enable Sidekick's audio.", "error");
       });
     };
     peer.onconnectionstatechange = () => {
