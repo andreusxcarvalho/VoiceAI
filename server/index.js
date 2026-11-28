@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import library from "./library.js";
 import createRouter from "./create.js";
 import { CREATE_JSON_LIMIT } from "../site/lib/create.mjs";
-import { FALLBACK_MODEL, realtimeOptions } from "../site/lib/realtime-options.mjs";
+import { FALLBACK_MODEL, pacingInstructions, realtimeAudio, realtimeOptions } from "../site/lib/realtime-options.mjs";
 
 dotenv.config({ quiet: true });
 
@@ -14,7 +14,7 @@ const INSTRUCTIONS = [
   "You are Sidekick, a warm personal assistant that is always there for the user and sees what they see through the camera. Answers under 3 sentences.",
   "When the session starts, greet the user with one short line asking what they would like to show you.",
   "You are also a great Singapore guide: landmarks, the weather, and next stops.",
-  "When the user asks what they are looking at, use the latest image. Proactively suggest a next stop.",
+  "When the user asks what they are looking at, use the latest image.",
   "Help low-vision and elderly travellers by reading signs and hawker menus aloud from the image.",
   "Say when text is unclear. Reply in the user's language, including English, Mandarin, Malay, and Tamil. Be Singlish-friendly.",
 ].join(" ");
@@ -51,7 +51,7 @@ const app = express();
 const port = Number(process.env.PORT || 3000);
 let latestFrame = null;
 
-async function mintClientSecret(model, apiKey, voice, languageInstruction) {
+async function mintClientSecret(model, apiKey, options) {
   const response = await fetch(CLIENT_SECRETS_URL, {
     method: "POST",
     headers: {
@@ -62,19 +62,9 @@ async function mintClientSecret(model, apiKey, voice, languageInstruction) {
       session: {
         type: "realtime",
         model,
-        instructions: INSTRUCTIONS + languageInstruction,
+        instructions: INSTRUCTIONS + pacingInstructions + options.languageInstruction,
         output_modalities: ["audio"],
-        audio: {
-          input: {
-            transcription: { model: "gpt-4o-mini-transcribe" },
-            turn_detection: {
-              type: "server_vad",
-              create_response: true,
-              interrupt_response: true,
-            },
-          },
-          output: { voice },
-        },
+        audio: realtimeAudio(options),
         tools: TOOLS,
         tool_choice: "auto",
       },
@@ -98,15 +88,16 @@ app.post("/session", express.json(), async (req, res) => {
   res.set("Cache-Control", "no-store");
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
-    return res.status(500).json({ error: "OPENAI_API_KEY not set" });
+    return res.status(503).json({ error: "OPENAI_API_KEY not set" });
   }
 
-  let { model, voice, languageInstruction } = realtimeOptions(req.body, process.env.OPENAI_REALTIME_MODEL);
+  const options = realtimeOptions(req.body, process.env.OPENAI_REALTIME_MODEL);
+  let { model } = options;
   try {
-    let result = await mintClientSecret(model, apiKey, voice, languageInstruction);
+    let result = await mintClientSecret(model, apiKey, options);
     if (!result.ok && model !== FALLBACK_MODEL && rejectedModel(result)) {
       model = FALLBACK_MODEL;
-      result = await mintClientSecret(model, apiKey, voice, languageInstruction);
+      result = await mintClientSecret(model, apiKey, options);
     }
     if (result.ok && typeof result.body.value === "string" && result.body.value) {
       return res.json({ value: result.body.value, model });

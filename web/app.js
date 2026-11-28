@@ -12,7 +12,6 @@ const EVENT = {
   sessionCreated: "session.created",
   speechStarted: "input_audio_buffer.speech_started",
   speechStopped: "input_audio_buffer.speech_stopped",
-  userDelta: "conversation.item.input_audio_transcription.delta",
   userDone: "conversation.item.input_audio_transcription.completed",
   userFailed: "conversation.item.input_audio_transcription.failed",
   assistantDelta: "response.output_audio_transcript.delta",
@@ -24,6 +23,10 @@ const EVENT = {
   responseDone: "response.done",
   createItem: "conversation.item.create",
   createResponse: "response.create",
+  cancelResponse: "response.cancel",
+  clearPlayback: "output_audio_buffer.clear",
+  clearInput: "input_audio_buffer.clear",
+  commitInput: "input_audio_buffer.commit",
 };
 const ITEM = {
   message: "message",
@@ -32,6 +35,9 @@ const ITEM = {
   toolCall: "function_call",
   toolOutput: "function_call_output",
 };
+const MIC_RESUME_DELAY_MS = 400;
+const FILLER_TRANSCRIPTS = new Set(["uh", "um", "hmm", "hm", "you", "thank you", "thanks"]);
+const CAPTION_DURATION_MS = 6_000;
 const FRAME_INTERVAL_MS = 1_500;
 const POLL_INTERVAL_MS = 1_000;
 const FRAME_WIDTH = 640;
@@ -54,6 +60,7 @@ const LIBRARY_JPEG_LENGTH = JPEG_PREFIX.length + Math.floor(1_000_000 / 3) * 4;
 const GREETING = 'Say only one short greeting asking what the user would like to show you. In English, say "What would you like to show me?"';
 
 const callButton = document.querySelector("#call");
+const stopVoiceButton = document.querySelector("#stop-voice");
 const lookButton = document.querySelector("#look");
 const composer = document.querySelector("#composer");
 const message = document.querySelector("#message");
@@ -95,6 +102,7 @@ const voiceName = document.querySelector("#voice-name");
 const voiceTier = document.querySelector("#voice-tier");
 const voiceBackdrop = voiceControl.querySelector(".voice-backdrop");
 const voiceOptions = document.querySelector("#voice-options");
+const allowInterrupt = document.querySelector("#allow-interrupt");
 const voiceHint = document.querySelector("#voice-hint");
 const backdrop = document.querySelector("#backdrop");
 const newChat = document.querySelector("#new-chat");
@@ -118,11 +126,15 @@ let cameraDeviceId = "";
 let preferredFacing = "";
 let preferredSink = "";
 let sentFrameTimer;
+let captionTimer;
+const visibleCaptions = new Map();
+const pendingCaptions = [];
 try {
   cameraDeviceId = localStorage.getItem(CAMERA_ID_KEY) || "";
   const facing = localStorage.getItem(FACING_KEY);
   if (facing === "user" || facing === "environment") preferredFacing = facing;
   preferredSink = localStorage.getItem(SINK_KEY) || "";
+  allowInterrupt.checked = localStorage.getItem("sidekick.allowInterrupt") === "true";
 } catch {}
 let memories = loadMemories();
 let sessions = loadHistory();
@@ -157,7 +169,16 @@ function setupVoiceOptions(container, preference, options, fallback, display = (
 
 const selectedVoice = setupVoiceOptions(voiceOptions, "voice", VOICES, "marin");
 const selectedLanguage = setupVoiceOptions(document.querySelector("#language-options"), "language", LANGUAGES, "auto");
-const selectedTier = setupVoiceOptions(document.querySelector("#tier-options"), "tier", TIERS, "Fast", (tier) => tier);
+const selectedTier = setupVoiceOptions(document.querySelector("#tier-options"), "tier2", TIERS, "Best", (tier) => tier);
+const selectedPace = setupVoiceOptions(document.querySelector("#pace-options"), "pace", {
+  "0.85": "Relaxed (0.85)", "1": "Normal (1.0)",
+}, "0.85");
+const selectedTalkMode = setupVoiceOptions(document.querySelector("#talk-options"), "talkMode", {
+  handsFree: "Hands-free", pushToTalk: "Push to talk",
+}, "handsFree");
+allowInterrupt.addEventListener("change", () => {
+  try { localStorage.setItem("sidekick.allowInterrupt", String(allowInterrupt.checked)); } catch {}
+});
 renderVoicePill();
 
 function renderVoicePill() {
@@ -436,26 +457,61 @@ function sendUserMessage(call, content, prompt) {
   return sent;
 }
 
-function attachFrame(call, speechId) {
-  if (call.speechFrames.has(speechId)) return;
-  if (performance.now() - call.frameTime < FRAME_INTERVAL_MS) return;
-  const imageUrl = captureForChannel(call);
-  if (imageUrl && sendUserMessage(call, [{ type: ITEM.image, image_url: imageUrl }])) {
-    if (speechId) call.speechFrames.add(speechId);
+function sendCurrentFrame(call) {
+  try {
+    const imageUrl = captureForChannel(call);
+    if (imageUrl) sendUserMessage(call, [{ type: ITEM.image, image_url: imageUrl }]);
+  } catch (error) {
+    console.warn("Could not capture a frame for this voice turn.", error);
   }
 }
 
+function isSpeechRequest(text) {
+  const words = text?.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return !FILLER_TRANSCRIPTS.has(words.join(" ")) && (words.length >= 2 || (words[0]?.length ?? 0) >= 4);
+}
+
+function setMicEnabled(call, enabled) {
+  for (const track of call.mic.getAudioTracks()) track.enabled = enabled;
+}
+
 function clearTranscript() {
+  clearTimeout(captionTimer);
+  visibleCaptions.clear();
+  pendingCaptions.length = 0;
   transcript.replaceChildren();
   chatSheet.close();
   transcriptPanel.hidden = true;
   suggestions.hidden = false;
 }
 
+function showPendingCaptions() {
+  clearTimeout(captionTimer);
+  while (pendingCaptions.length) {
+    const now = performance.now();
+    if (visibleCaptions.size === 2) {
+      const [oldest, visibleUntil] = visibleCaptions.entries().next().value;
+      if (visibleUntil > now) {
+        captionTimer = setTimeout(showPendingCaptions, visibleUntil - now);
+        return;
+      }
+      oldest.classList.remove("caption-visible");
+      visibleCaptions.delete(oldest);
+    }
+    const row = pendingCaptions.shift();
+    row.classList.add("caption-visible");
+    visibleCaptions.set(row, now + CAPTION_DURATION_MS);
+  }
+}
+
 function addTranscript(call, role, id, text, append = false) {
+  let line = call.lines.get(id);
+  if (typeof text !== "string" || !text.trim()) {
+    if (append && line && typeof text === "string") line.textContent += text;
+    return;
+  }
   const followTranscript = chatSheet.open &&
     chatSheetScroll.scrollHeight - chatSheetScroll.scrollTop - chatSheetScroll.clientHeight < 24;
-  let line = call.lines.get(id);
   if (!line) {
     const row = document.createElement("li");
     row.dataset.role = role;
@@ -466,8 +522,12 @@ function addTranscript(call, role, id, text, append = false) {
     row.append(name, line);
     transcript.append(row);
     call.lines.set(id, line);
+    pendingCaptions.push(row);
   }
   line.textContent = append ? line.textContent + text : text;
+  const row = line.parentElement;
+  if (visibleCaptions.has(row)) visibleCaptions.set(row, performance.now() + CAPTION_DURATION_MS);
+  showPendingCaptions();
   suggestions.hidden = true;
   transcriptPanel.hidden = false;
   if (followTranscript) chatSheetScroll.scrollTop = chatSheetScroll.scrollHeight;
@@ -487,6 +547,12 @@ function dispatchPrompts(call) {
   }
   const prompt = call.prompts[0];
   if (!prompt) return;
+  if (prompt.voiceTurn) {
+    call.prompts.shift();
+    sendCurrentFrame(call);
+    requestResponse(call);
+    return;
+  }
   const now = performance.now();
   const throttleDelay = call.frameTime + FRAME_INTERVAL_MS - now;
   if (throttleDelay > 0) {
@@ -673,27 +739,32 @@ async function handleEvent(call, event) {
     case EVENT.sessionCreated:
       break;
     case EVENT.speechStarted:
+      if (call.micMuted) {
+        call.mutedSpeechItems.add(event.item_id);
+        break;
+      }
       call.hearingSpeech = true;
       setStatus("Listening…");
-      try {
-        attachFrame(call, event.item_id);
-      } catch (error) {
-        setStatus("Could not capture an image. " + error.message, "error");
-      }
       break;
     case EVENT.speechStopped:
+      if (call.mutedSpeechItems.has(event.item_id)) break;
       call.hearingSpeech = false;
-      setStatus("Thinking…");
-      break;
-    case EVENT.userDelta:
-      addTranscript(call, "user", event.item_id, event.delta, true);
+      if (!call.playing) setStatus("Listening");
       break;
     case EVENT.userDone:
+      if (call.mutedSpeechItems.delete(event.item_id) || !isSpeechRequest(event.transcript)) {
+        dispatchPrompts(call);
+        break;
+      }
       addTranscript(call, "user", event.item_id, event.transcript);
       recordTurn(call.history, "user", event.transcript);
+      if (!call.pushToTalk) {
+        call.prompts.push({ voiceTurn: true });
+        dispatchPrompts(call);
+      }
       break;
     case EVENT.userFailed:
-      setStatus(event.error?.message || "Could not transcribe your speech.", "error");
+      if (!call.mutedSpeechItems.delete(event.item_id)) dispatchPrompts(call);
       break;
     case EVENT.assistantDelta:
       addTranscript(call, "assistant", event.item_id, event.delta, true);
@@ -703,13 +774,27 @@ async function handleEvent(call, event) {
       recordTurn(call.history, "assistant", event.transcript);
       break;
     case EVENT.playbackStarted:
+      call.playing = true;
+      if (!call.allowInterrupt && !call.pushToTalk) {
+        clearTimeout(call.micResumeTimer);
+        call.micMuted = true;
+        setMicEnabled(call, false);
+      }
       status.dataset.speaking = "true";
       setStatus("Sidekick is speaking…");
       break;
     case EVENT.playbackStopped:
     case EVENT.playbackCleared:
+      call.playing = false;
+      if (call.micMuted) {
+        clearTimeout(call.micResumeTimer);
+        call.micResumeTimer = setTimeout(() => {
+          call.micMuted = false;
+          setMicEnabled(call, true);
+        }, MIC_RESUME_DELAY_MS);
+      }
       status.dataset.speaking = "false";
-      if (status.dataset.state === "live") setStatus("Listening");
+      if (status.dataset.state === "live" && !call.hearingSpeech) setStatus(call.pushToTalk ? "Hold to talk" : "Listening");
       break;
     case EVENT.responseCreated:
       call.waitingForResponse = false;
@@ -725,7 +810,7 @@ async function handleEvent(call, event) {
       console.error("Realtime error:", event.error);
       break;
     default:
-      console.log("Realtime event:", event.type);
+      break;
   }
 }
 
@@ -736,6 +821,7 @@ function stopCall(message = "Stopped", state = "idle") {
   call.abort.abort();
   clearTimeout(call.connectionTimer);
   clearTimeout(call.promptTimer);
+  clearTimeout(call.micResumeTimer);
   call.channel?.close();
   call.peer?.close();
   stopTracks(call.mic);
@@ -749,7 +835,11 @@ function stopCall(message = "Stopped", state = "idle") {
 }
 
 function setCallActive(active) {
-  const label = active ? "Stop voice" : "Start voice";
+  const hold = active && currentCall.pushToTalk;
+  const label = hold ? "Hold to talk" : active ? "Stop voice" : "Start voice";
+  callButton.dataset.hold = String(hold);
+  callButton.classList.remove("recording");
+  stopVoiceButton.hidden = !hold;
   callButton.classList.toggle("live", active);
   callButton.setAttribute("aria-pressed", String(active));
   callButton.setAttribute("aria-label", label);
@@ -765,11 +855,22 @@ async function startCall(initialPrompt) {
     return;
   }
 
-  const sessionOptions = { voice: selectedVoice(), model: TIERS[selectedTier()], language: selectedLanguage() };
+  const pushToTalk = selectedTalkMode() === "pushToTalk";
+  const sessionOptions = {
+    voice: selectedVoice(),
+    model: TIERS[selectedTier()],
+    language: selectedLanguage(),
+    speed: Number(selectedPace()),
+    mic: matchMedia("(pointer: coarse)").matches ? "near" : "far",
+    pushToTalk,
+    allowInterrupt: allowInterrupt.checked,
+  };
   const call = {
     abort: new AbortController(),
+    pushToTalk,
     frameTime: -Infinity,
-    speechFrames: new Set(),
+    allowInterrupt: sessionOptions.allowInterrupt,
+    mutedSpeechItems: new Set(),
     lines: new Map(),
     prompts: [initialPrompt || { greeting: true }],
     history: newSession(),
@@ -780,7 +881,9 @@ async function startCall(initialPrompt) {
   playSpeaker(call);
 
   try {
-    const micRequest = navigator.mediaDevices.getUserMedia({ audio: true });
+    const micRequest = navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
     void updateCamera(true);
     const mic = await micRequest;
     if (currentCall !== call) {
@@ -817,14 +920,17 @@ async function startCall(initialPrompt) {
         stopCall("Voice connection lost. Tap Start to reconnect.", "error");
       }
     };
-    for (const track of mic.getAudioTracks()) peer.addTrack(track, mic);
+    for (const track of mic.getAudioTracks()) {
+      track.enabled = !pushToTalk;
+      peer.addTrack(track, mic);
+    }
 
     const channel = peer.createDataChannel(API.channel);
     call.channel = channel;
     channel.onopen = () => {
       if (currentCall !== call) return;
       clearTimeout(call.connectionTimer);
-      setStatus("Listening");
+      setStatus(pushToTalk ? "Hold to talk" : "Listening");
       call.ready = true;
       dispatchPrompts(call);
     };
@@ -864,9 +970,63 @@ async function startCall(initialPrompt) {
 }
 
 callButton.addEventListener("click", () => {
-  if (currentCall) stopCall();
-  else void startCall();
+  if (!currentCall) void startCall();
+  else if (!currentCall.pushToTalk) stopCall();
 });
+stopVoiceButton.addEventListener("click", () => stopCall());
+
+function beginTalking() {
+  const call = currentCall;
+  if (!call?.pushToTalk || !call.ready || call.hearingSpeech || call.waitingForResponse || call.runningTools) return false;
+  if (!send(call, { type: EVENT.clearInput })) return false;
+  if (call.responseId) send(call, { type: EVENT.cancelResponse, response_id: call.responseId });
+  if (call.playing) send(call, { type: EVENT.clearPlayback });
+  call.hearingSpeech = true;
+  call.talkStarted = performance.now();
+  setMicEnabled(call, true);
+  callButton.classList.add("recording");
+  setStatus("Listening…");
+  return true;
+}
+
+function endTalking(commit) {
+  const call = currentCall;
+  if (!call?.pushToTalk || !call.hearingSpeech) return;
+  call.hearingSpeech = false;
+  setMicEnabled(call, false);
+  callButton.classList.remove("recording");
+
+  if (!commit || performance.now() - call.talkStarted < 200) {
+    send(call, { type: EVENT.clearInput });
+    setStatus("Hold to talk");
+    dispatchPrompts(call);
+    return;
+  }
+  if (!send(call, { type: EVENT.commitInput })) return;
+  sendCurrentFrame(call);
+  requestResponse(call);
+}
+
+callButton.addEventListener("pointerdown", (event) => {
+  if (event.button === 0 && event.isPrimary && beginTalking()) callButton.setPointerCapture(event.pointerId);
+});
+callButton.addEventListener("pointerup", (event) => {
+  if (callButton.hasPointerCapture(event.pointerId)) endTalking(true);
+});
+callButton.addEventListener("lostpointercapture", () => endTalking(false));
+callButton.addEventListener("keydown", (event) => {
+  if (event.key !== " " || !currentCall?.pushToTalk) return;
+  event.preventDefault();
+  if (!event.repeat) beginTalking();
+});
+callButton.addEventListener("keyup", (event) => {
+  if (event.key !== " " || !currentCall?.pushToTalk) return;
+  event.preventDefault();
+  endTalking(true);
+});
+callButton.addEventListener("blur", () => endTalking(false));
+window.addEventListener("blur", () => endTalking(false));
+
 lookButton.addEventListener("click", () => {
   if (demo) {
     showSentFrame(demoCamera.src, { duration: 0 });

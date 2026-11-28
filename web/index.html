@@ -139,10 +139,19 @@
                   </div>
                 </div>
                 <p class="voice-hint" id="voice-hint" hidden>Applies next time you start</p>
-                <div class="voice-tiers" id="tier-options" role="group" aria-label="Model tier"></div>
+                <div class="voice-settings">
+                  <div class="voice-tiers" id="tier-options" role="group" aria-label="Model tier"></div>
+                  <div class="pace-settings">
+                    <span id="pace-label">Pace</span>
+                    <div class="voice-tiers" id="pace-options" role="group" aria-labelledby="pace-label"></div>
+                  </div>
+                </div>
+                <div class="voice-tiers" id="talk-options" role="group" aria-label="Microphone mode"></div>
+                <label class="interrupt-setting"><input id="allow-interrupt" type="checkbox"> Let me interrupt (use earphones)</label>
               </div>
             </div>
             <button class="icon mic" id="call" type="button" aria-label="Start voice" title="Start voice" aria-pressed="false"><span class="mic-icon" aria-hidden="true"></span></button>
+            <button class="icon" id="stop-voice" type="button" aria-label="Stop voice" title="Stop voice" hidden>■</button>
             <button class="icon send" type="submit" title="Send message" aria-label="Send message">↑</button>
           </form>
           <p class="sharing-note">Camera images sent in this chat appear in the <a href="#library">public Library</a>.</p>

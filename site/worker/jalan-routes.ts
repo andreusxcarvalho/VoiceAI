@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FALLBACK_MODEL, realtimeOptions } from "../lib/realtime-options.mjs";
+import { FALLBACK_MODEL, pacingInstructions, realtimeAudio, realtimeOptions } from "../lib/realtime-options.mjs";
 
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets";
 const FORECAST_URL = "https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast";
@@ -8,7 +8,7 @@ const instructions = [
   "You are Sidekick, a warm personal assistant that is always there for the user and sees what they see through the camera. Answers under 3 sentences.",
   "When the session starts, greet the user with one short line asking what they would like to show you.",
   "You are also a great Singapore guide: landmarks, the weather, and next stops.",
-  "When the user asks what they are looking at, use the latest image. Proactively suggest a next stop.",
+  "When the user asks what they are looking at, use the latest image.",
   "Help low-vision and elderly travellers by reading signs and hawker menus aloud from the image.",
   "Say when text is unclear. Reply in the user's language, including English, Mandarin, Malay, and Tamil. Be Singlish-friendly.",
 ].join(" ");
@@ -46,7 +46,7 @@ const secretFailure = z.object({
   error: z.object({ code: z.string().nullish(), param: z.string().nullish(), message: z.string().optional() }),
 });
 
-async function mintClientSecret(model: string, apiKey: string, voice: string, languageInstruction: string) {
+async function mintClientSecret(model: string, apiKey: string, options: ReturnType<typeof realtimeOptions>) {
   const response = await fetch(CLIENT_SECRETS_URL, {
     method: "POST",
     headers: {
@@ -57,19 +57,9 @@ async function mintClientSecret(model: string, apiKey: string, voice: string, la
       session: {
         type: "realtime",
         model,
-        instructions: instructions + languageInstruction,
+        instructions: instructions + pacingInstructions + options.languageInstruction,
         output_modalities: ["audio"],
-        audio: {
-          input: {
-            transcription: { model: "gpt-4o-mini-transcribe" },
-            turn_detection: {
-              type: "server_vad",
-              create_response: true,
-              interrupt_response: true,
-            },
-          },
-          output: { voice },
-        },
+        audio: realtimeAudio(options),
         tools,
         tool_choice: "auto",
       },
@@ -97,13 +87,14 @@ export async function startSession(request: Request, env: Cloudflare.Env) {
     return Response.json({ error: "OPENAI_API_KEY not set" }, { status: 503, headers });
   }
 
-  const options: unknown = await request.json().catch(() => null);
-  let { model, voice, languageInstruction } = realtimeOptions(options, env.OPENAI_REALTIME_MODEL);
+  const body: unknown = await request.json().catch(() => null);
+  const options = realtimeOptions(body, env.OPENAI_REALTIME_MODEL);
+  let { model } = options;
   try {
-    let result = await mintClientSecret(model, apiKey, voice, languageInstruction);
+    let result = await mintClientSecret(model, apiKey, options);
     if (result.kind === "rejected" && result.rejectedModel && model !== FALLBACK_MODEL) {
       model = FALLBACK_MODEL;
-      result = await mintClientSecret(model, apiKey, voice, languageInstruction);
+      result = await mintClientSecret(model, apiKey, options);
     }
     if (result.kind === "issued") return Response.json({ value: result.value, model }, { headers });
     console.error("Realtime client secret request failed", result.status);

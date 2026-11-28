@@ -348,9 +348,7 @@ h1, h2, h3, p { margin: 0; }
   animation: caption-in 190ms ease-out;
 }
 .transcript-panel li[data-role="user"] { justify-self: end; background: #22332aed; }
-.transcript-panel li:nth-last-child(2) { opacity: .9; }
-.transcript-panel li:nth-last-child(3) { opacity: .79; }
-.transcript-panel li:nth-last-child(n + 4) { display: none; }
+.transcript-panel li[data-role]:not(.caption-visible) { display: none; }
 #transcript p { white-space: pre-wrap; }
 .transcript-panel #transcript p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .speaker-label { color: var(--mint); font-size: .78rem; font-weight: 700; }
@@ -438,6 +436,13 @@ h1, h2, h3, p { margin: 0; }
 .voice-columns button[aria-pressed="true"]::after, .voice-tiers button[aria-pressed="true"]::after { color: #acf0bd; content: "✓"; }
 .voice-hint { margin: .3rem .1rem .55rem; font-size: .76rem; }
 .voice-tiers { display: flex; gap: .25rem; padding: .2rem; border: 1px solid #343a35; border-radius: .55rem; }
+.voice-settings { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.pace-settings { display: flex; align-items: center; gap: .35rem; color: #b6bcb8; font-size: .75rem; }
+.interrupt-setting { display: flex; align-items: center; gap: .45rem; min-height: 32px; margin: .3rem .2rem 0; font-size: .84rem; }
+.voice-menu .interrupt-setting input { width: auto; min-height: auto; accent-color: #acf0bd; }
+.pace-settings button { white-space: nowrap; color: #eee; }
+.mic[data-hold="true"] { touch-action: none; user-select: none; }
+.mic[data-hold="true"].live:not(.recording) { animation: none; }
 .sharing-note { width: fit-content; margin: .4rem auto 0; padding: .13rem .5rem; border-radius: .5rem; color: var(--muted); text-align: center; font-size: .69rem; }
 .sharing-note a { color: inherit; }
 .has-preview ~ .stage .sharing-note { background: #101b16da; color: #edf6ef; }
