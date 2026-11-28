@@ -3,10 +3,14 @@ import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 import { getWeather, startSession } from "./jalan-routes";
 import { serveLibrary } from "./library-routes";
+import { serveCreate } from "./create-routes";
 
 const worker = {
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/create/")) {
+      return serveCreate(request, url.pathname, env);
+    }
     if (url.pathname === "/library" || url.pathname.startsWith("/library/")) {
       return serveLibrary(request, url, env);
     }

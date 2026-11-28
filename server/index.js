@@ -3,6 +3,7 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import library from "./library.js";
 import createRouter from "./create.js";
+import { CREATE_JSON_LIMIT } from "../site/lib/create.mjs";
 import { FALLBACK_MODEL, realtimeOptions } from "../site/lib/realtime-options.mjs";
 
 dotenv.config({ quiet: true });
@@ -166,7 +167,7 @@ app.get("/frame/status", (_req, res) => {
 });
 
 app.use("/library", library);
-app.use("/api/create", express.json({ limit: "25mb" }), createRouter);
+app.use("/api/create", express.json({ limit: CREATE_JSON_LIMIT }), createRouter);
 app.use(express.static(fileURLToPath(new URL("../web/", import.meta.url))));
 
 app.use((error, _req, res, next) => {
