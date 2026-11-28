@@ -1,3 +1,5 @@
+import { filterFor, paletteFor, readableColour } from "./theme.js";
+
 const stylesheetUrl = new URL("./storybook.css", import.meta.url).href;
 const mountedBooks = new WeakMap();
 
@@ -15,7 +17,39 @@ function button(text, label = text) {
   return node;
 }
 
-export function renderStorybook(container, story, imageUrls, { narrate } = {}) {
+const BOOK_FONTS = {
+  Photo: 'system-ui, sans-serif',
+  Watercolour: 'Georgia, serif',
+  Crayon: '"Comic Neue", "Chalkboard SE", "Comic Sans MS", cursive',
+  Comic: '"Arial Black", Impact, system-ui, sans-serif',
+  Pastel: 'Georgia, serif',
+  Vintage: '"Book Antiqua", "Palatino Linotype", Georgia, serif',
+};
+
+export function applyBookStyle(root, style) {
+  const [background, accent, text] = paletteFor(style);
+  const type = style?.imageStyle;
+  if (type) {
+    root.dataset.imageStyle = type;
+    root.style.setProperty("--book-filter", filterFor(style));
+    if (Object.hasOwn(BOOK_FONTS, type)) root.style.setProperty("--book-font", BOOK_FONTS[type]);
+  }
+  if (background || type === "Watercolour") {
+    const paper = background || "#faf0dd";
+    const ink = readableColour(paper, text);
+    root.style.setProperty("--book-paper", type === "Watercolour" ? `color-mix(in srgb, ${paper}, #faf0dd 22%)` : paper);
+    root.style.setProperty("--book-ink", ink);
+    root.style.setProperty("--book-highlight-ink", readableColour("#ffd867", ink));
+  }
+  if (accent) {
+    root.style.setProperty("--book-accent", accent);
+    root.style.setProperty("--book-action", accent);
+    root.style.setProperty("--book-action-ink", readableColour(accent, text));
+    root.style.setProperty("--book-control-ink", readableColour("#ffffff", text));
+  }
+}
+
+export function renderStorybook(container, story, imageUrls, { narrate, style } = {}) {
   if (!Array.from(document.querySelectorAll("link[rel=stylesheet]")).some(link => link.href === stylesheetUrl)) {
     const link = element("link");
     link.rel = "stylesheet";
@@ -26,6 +60,7 @@ export function renderStorybook(container, story, imageUrls, { narrate } = {}) {
   mountedBooks.get(container)?.();
   const lifetime = new AbortController();
   const root = element("section", "sk-book");
+  applyBookStyle(root, style);
   root.tabIndex = 0;
   root.setAttribute("aria-label", story.title);
   const pages = [{ text: story.title, imageIndex: 0 }, ...story.pages];

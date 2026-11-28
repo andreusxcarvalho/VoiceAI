@@ -99,7 +99,11 @@
     import { makeCollage } from "./collage.js";
     import { renderStorybook } from "./storybook.js";
     import { makeVideo } from "./video.js";
+    import { PALETTES } from "../style-options.js";
 
+    const params = new URLSearchParams(location.search);
+    const style = params.get("style") === "crayon-candy"
+      ? { imageStyle: "Crayon", palette: PALETTES.Candy } : undefined;
     const find = id => document.getElementById(id);
     const input = find("files");
     const status = find("demo-status");
@@ -162,7 +166,7 @@
     async function collage(files) {
       const image = new Image();
       image.alt = "Generated collage";
-      showMedia("collage", await makeCollage(files, { layout: find("layout").value }), image);
+      showMedia("collage", await makeCollage(files, { layout: find("layout").value, style }), image);
       await image.decode();
     }
 
@@ -179,6 +183,7 @@
           text: sampleText[imageIndex % sampleText.length],
         })),
       }, urls, {
+        style,
         narrate: () => (beep ??= fixtureAudio(1.4)),
       });
       find("book-panel").hidden = false;
@@ -189,6 +194,7 @@
       clip.controls = true;
       clip.playsInline = true;
       const blob = await makeVideo(files, {
+        style,
         captions: files.map(file => file.name),
         aspect: find("aspect").value,
         narrationAudio: find("narration").checked ? await fixtureAudio(files.length * 3.5 + 1.5) : undefined,
@@ -246,7 +252,7 @@
       return new File([blob], `Hill ${index + 1}.png`, { type: "image/png" });
     }
 
-    if (new URLSearchParams(location.search).has("auto")) {
+    if (params.has("auto")) {
       const palettes = [
         ["#f5ae98", "#ffe094", "#9270a5", "#573969"],
         ["#f0b5d3", "#fef5b9", "#a587cc", "#7150a7"],

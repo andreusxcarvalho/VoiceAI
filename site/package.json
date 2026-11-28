@@ -7,6 +7,7 @@
   },
   "scripts": {
     "install:ci": "node scripts/install-ci.mjs",
+    "sync-prompt": "node scripts/sync-prompt.mjs",
     "sync:web": "cp ../web/index.html ../web/app.js ../web/library.js ../web/style.css ../web/demo-viewfinder.jpg ../web/silence.wav public/ && cp -R ../web/create public/",
     "dev": "node scripts/run-framework.mjs dev",
     "build": "node scripts/run-framework.mjs build",
