@@ -1,0 +1,1223 @@
+<meta charset="utf-8">
+<title>Jalan Travel Companion</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column page. A hero with a live phone demo, then pipeline, day, scrapbook, build plan. Peranakan-tile palette. */
+:root{
+  --bg:#f2f6f4; --surface:#ffffff; --ink:#10302e; --muted:#58706c; --line:#d5e2de;
+  --teal:#0d6b6e; --coral:#e2566f; --ochre:#e0a43a; --mint:#bfe3d6; --sky:#cfe7f0;
+  --bubble-ai:#e5f1ee; --bubble-me:#0d6b6e; --bubble-me-fg:#ffffff;
+  --display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body:"Inter", system-ui, -apple-system, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1a1b; --surface:#112627; --ink:#e4f0ed; --muted:#93aca7; --line:#21403f;
+  --teal:#3fb3ad; --coral:#f07a8e; --ochre:#f0bc5e; --mint:#1d4a43; --sky:#163a44;
+  --bubble-ai:#173533; --bubble-me:#2c9a95; --bubble-me-fg:#04201f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1a1b; --surface:#112627; --ink:#e4f0ed; --muted:#93aca7; --line:#21403f;
+  --teal:#3fb3ad; --coral:#f07a8e; --ochre:#f0bc5e; --mint:#1d4a43; --sky:#163a44;
+  --bubble-ai:#173533; --bubble-me:#2c9a95; --bubble-me-fg:#04201f; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.08}
+h2{font-size:clamp(1.6rem,3.2vw,2.2rem);font-weight:700}
+h3{font-size:1.1rem;font-weight:700}
+p{margin:0}
+.eyebrow{font-family:var(--mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
+section{padding-block:56px;border-top:1px solid var(--line)}
+.sec-head{display:grid;gap:10px;margin-bottom:28px;max-width:62ch}
+.sec-head p{color:var(--muted)}
+
+/* tile band */
+.tiles{height:14px;margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));
+  background:
+   radial-gradient(circle at 50% 50%,var(--coral) 0 3px,transparent 3.5px) 0 0/28px 14px,
+   linear-gradient(45deg,transparent 40%,var(--mint) 40% 60%,transparent 60%) 0 0/14px 14px,
+   var(--teal)}
+
+/* HERO */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding-block:48px 56px}
+.hero>*{min-width:0}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-bottom:22px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 0 var(--coral);animation:ping 2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--coral) 60%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
+h1{font-size:clamp(2.6rem,6.4vw,4.6rem);font-weight:800;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--teal)}
+.lede{font-size:1.15rem;color:var(--muted);margin-top:18px;max-width:46ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.chip{font-family:var(--mono);font-size:.75rem;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.chip b{color:var(--coral);font-weight:500}
+.cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
+.btn{font:600 .95rem var(--body);border:0;border-radius:12px;padding:12px 18px;cursor:pointer;background:var(--teal);color:var(--bg)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible{outline:3px solid var(--ochre);outline-offset:2px}
+
+/* phone */
+.stage{position:relative;display:flex;justify-content:center}
+.phone{width:min(340px,100%);border-radius:38px;background:var(--surface);border:1px solid var(--line);
+  box-shadow:0 30px 60px -30px rgba(10,40,40,.35);padding:12px;position:relative}
+.screen{border-radius:28px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;height:560px}
+.vf{position:relative;height:210px;flex:none;overflow:hidden}
+.vf canvas{width:100%;height:100%;display:block}
+.vf .hud{position:absolute;inset:10px;display:flex;justify-content:space-between;align-items:flex-start;font-family:var(--mono);font-size:.65rem;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.rec{display:flex;align-items:center;gap:6px}
+.rec i{width:7px;height:7px;border-radius:50%;background:#ff4d5e;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.scan{position:absolute;left:30%;top:14%;width:40%;height:74%;border:2px solid #fff;border-radius:8px;opacity:0;transition:opacity .3s}
+.scan.on{opacity:1;animation:scanpulse 1.2s ease-in-out infinite}
+.scan::before,.scan::after{content:"";position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#fff,transparent)}
+.scan.on::before{animation:sweep 1.2s linear infinite}
+@keyframes sweep{from{top:0}to{top:100%}}
+@keyframes scanpulse{50%{transform:scale(1.03)}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash .5s ease-out}
+@keyframes flash{0%{opacity:.9}100%{opacity:0}}
+.tag{position:absolute;left:50%;bottom:10px;transform:translateX(-50%) translateY(8px);background:rgba(0,0,0,.6);color:#fff;font-family:var(--mono);font-size:.65rem;padding:4px 8px;border-radius:6px;opacity:0;transition:.35s;white-space:nowrap}
+.tag.on{opacity:1;transform:translateX(-50%)}
+.chat{flex:1;overflow:hidden;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+.msg{max-width:86%;padding:9px 12px;border-radius:16px;font-size:.84rem;line-height:1.4;animation:pop .35s ease-out both}
+.msg.ai{background:var(--bubble-ai);border-bottom-left-radius:4px;align-self:flex-start}
+.msg.me{background:var(--bubble-me);color:var(--bubble-me-fg);border-bottom-right-radius:4px;align-self:flex-end}
+.msg.sys{align-self:center;background:transparent;font-family:var(--mono);font-size:.68rem;color:var(--muted);padding:2px 8px;border:1px dashed var(--line)}
+.msg.tool{align-self:flex-start;font-family:var(--mono);font-size:.7rem;background:transparent;border:1px solid var(--ochre);color:var(--ink)}
+.msg.tool b{color:var(--ochre);font-weight:500}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+.typing{display:inline-flex;gap:4px}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:bob 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.bar{flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+.wave{display:flex;gap:2px;align-items:center;height:18px;flex:1}
+.wave i{flex:1;background:var(--teal);border-radius:2px;height:20%;transition:height .12s}
+.mem{font-family:var(--mono);font-size:.68rem;color:var(--coral)}
+
+/* wearable */
+.wear{position:absolute;left:-8px;bottom:40px;width:118px;padding:12px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:0 18px 40px -24px rgba(10,40,40,.4);font-family:var(--mono);font-size:.62rem;color:var(--muted);display:grid;gap:8px;justify-items:center;animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.chipbox{width:64px;height:64px;border-radius:14px;background:var(--ink);position:relative;display:grid;place-items:center}
+.lens{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#6fb7c7,#0a2a33 60%);border:3px solid #2d4c4b}
+.led{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:#3a5554}
+.led.live{background:#38e08a;box-shadow:0 0 8px #38e08a}
+.wear .state{color:var(--ink);text-align:center}
+
+/* pipeline */
+.pipe{display:flex;align-items:stretch;gap:0}
+.node{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:6px;align-content:start}
+.node .k{font-family:var(--mono);font-size:.7rem;color:var(--teal)}
+.node p{font-size:.88rem;color:var(--muted)}
+.link{flex:0 0 64px;position:relative;display:grid;place-items:center}
+.link::before{content:"";position:absolute;left:4px;right:4px;top:50%;border-top:2px dashed var(--line)}
+.link span{position:absolute;top:50%;left:4px;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--coral);animation:travel 1.8s linear infinite}
+.link span:nth-child(2){animation-delay:.6s;background:var(--teal)}
+.link span:nth-child(3){animation-delay:1.2s;background:var(--ochre)}
+@keyframes travel{from{left:4px;opacity:0}15%{opacity:1}85%{opacity:1}to{left:calc(100% - 14px);opacity:0}}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+
+/* split on-chip/cloud */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+.split>div{min-width:0;border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--surface)}
+.split ul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.split li{display:grid;grid-template-columns:auto 1fr;gap:10px;font-size:.9rem}
+.split li code{font-family:var(--mono);font-size:.72rem;color:var(--teal);white-space:nowrap}
+.split li span{color:var(--muted)}
+
+/* day */
+.day{display:grid;gap:0;position:relative}
+.stop{display:grid;grid-template-columns:72px 18px 1fr;gap:14px;align-items:start;padding-block:12px}
+.stop time{font-family:var(--mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:2px}
+.stop .pin{width:14px;height:14px;border-radius:50%;border:3px solid var(--teal);background:var(--bg);margin-top:5px;position:relative}
+.stop:not(:last-child) .pin::after{content:"";position:absolute;left:50%;top:14px;width:2px;height:64px;margin-left:-1px;background:var(--line)}
+.stop h3{font-size:1rem}
+.stop p{color:var(--muted);font-size:.92rem;margin-top:2px}
+.stop .say{font-style:italic;color:var(--ink)}
+
+/* scrapbook */
+.book{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.polaroid{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 10px 14px;box-shadow:0 14px 30px -20px rgba(10,40,40,.45);transition:transform .3s}
+.polaroid:nth-child(odd){transform:rotate(-2deg)}.polaroid:nth-child(even){transform:rotate(1.6deg)}
+.polaroid:hover{transform:rotate(0) translateY(-6px)}
+.ph{aspect-ratio:1;max-width:100%;border-radius:3px;position:relative;overflow:hidden}
+.ph.a{background:linear-gradient(#f6c38b,#f08a73 55%,#3b3a5a 56%,#2a2945)}
+.ph.b{background:linear-gradient(#bfe3ef 0 40%,#e9b949 40% 46%,#d8505f 46% 70%,#6d3d2e 70%)}
+.ph.c{background:radial-gradient(circle at 30% 70%,#f0d36b 0 18%,transparent 19%),radial-gradient(circle at 70% 60%,#e2566f 0 14%,transparent 15%),linear-gradient(#e7efe9,#c7d9cf)}
+.ph.d{background:linear-gradient(#24305e,#5a4e8c 60%,#0f1a33 61%),#000}
+.ph.d::after{content:"";position:absolute;left:15%;right:15%;bottom:39%;height:24%;background:repeating-linear-gradient(90deg,#ffd76a 0 4px,transparent 4px 9px);opacity:.8}
+.polaroid figcaption{margin-top:10px;display:grid;gap:4px}
+.polaroid strong{font-family:var(--display);font-size:.95rem}
+.polaroid small{font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+.vn{display:flex;align-items:center;gap:6px;margin-top:4px}
+.vn b{width:20px;height:20px;border-radius:50%;background:var(--coral);display:grid;place-items:center;flex:none}
+.vn b::after{content:"";border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent;margin-left:2px}
+.vn .w{flex:1;height:16px;background:repeating-linear-gradient(90deg,var(--muted) 0 2px,transparent 2px 5px);-webkit-mask:linear-gradient(90deg,#000 0 20%,rgba(0,0,0,.4) 20% 35%,#000 35% 60%,rgba(0,0,0,.5) 60% 80%,#000 80%);mask:linear-gradient(90deg,#000 0 20%,rgba(0,0,0,.4) 20% 35%,#000 35% 60%,rgba(0,0,0,.5) 60% 80%,#000 80%);opacity:.7}
+
+/* plan */
+.plan{display:grid;grid-template-columns:1.2fr .8fr;gap:24px}
+.plan>div{min-width:0}
+.steps{display:grid;gap:10px}
+.step{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.step time{font-family:var(--mono);font-size:.78rem;color:var(--teal);font-variant-numeric:tabular-nums}
+.step p{font-size:.9rem}
+.risks{display:grid;gap:10px}
+.risk{padding:12px 14px;border-radius:12px;border-left:4px solid var(--coral);background:var(--surface)}
+.risk h3{font-size:.95rem}
+.risk p{font-size:.86rem;color:var(--muted);margin-top:2px}
+.tracks{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+/* tabs + research panels */
+.tabs{display:flex;gap:6px;padding-block:14px 0;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tabs button{font:500 .88rem var(--body);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--coral)}
+.tabs button:focus-visible{outline:3px solid var(--ochre);outline-offset:-3px}
+.panel>section:first-child,.panel>.hero{border-top:0}
+.rhead{display:grid;gap:16px;padding-block:44px 32px}
+.rhead .sec-head{margin-bottom:0}
+.note{font-size:.85rem;padding:10px 14px;border-radius:10px;border:1px dashed var(--ochre);color:var(--ink);max-width:70ch}
+.fine{font-size:.85rem;color:var(--muted);margin-top:14px;max-width:72ch}
+code{font-family:var(--mono);font-size:.85em}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.88rem}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td code{color:var(--teal);white-space:nowrap}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;font-family:var(--mono);font-size:.68rem;padding:2px 8px;border-radius:999px;border:1px solid var(--line);margin-right:6px;color:var(--muted)}
+.pill.good{border-color:var(--teal);color:var(--teal)}
+.pill.bad{border-color:var(--coral);color:var(--coral)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);display:grid;gap:6px;align-content:start}
+.card .k{font-family:var(--mono);font-size:.68rem;color:var(--teal)}
+.card p{font-size:.88rem;color:var(--muted)}
+.card.hl{border-color:var(--coral)}
+.flow{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:f}
+.flow li{counter-increment:f;display:grid;grid-template-columns:34px 170px 1fr;gap:12px;align-items:baseline;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.flow li::before{content:counter(f);font-family:var(--mono);font-size:.8rem;color:var(--coral)}
+.flow li span{color:var(--muted);font-size:.9rem;min-width:0}
+table.wide{min-width:820px}
+.src{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.src a{display:inline-block;font-size:.82rem;padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--teal);text-decoration:none;background:var(--surface)}
+.src a:hover{border-color:var(--teal)}
+@media (max-width:860px){.cards{grid-template-columns:repeat(2,1fr)}.flow li{grid-template-columns:28px 1fr}.flow li span{grid-column:2}}
+@media (max-width:520px){.cards{grid-template-columns:1fr}}
+/* reveal on tab show */
+.reveal{animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 90ms)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* build cards */
+.builds{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.build{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:16px;display:grid;gap:12px;align-content:start}
+.build header{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+.build h3{grid-column:1;grid-row:1}
+.build .time{grid-column:2;grid-row:1;font-family:var(--mono);font-size:.7rem;padding:3px 8px;border-radius:999px;background:var(--bubble-ai);color:var(--teal)}
+.prog{grid-column:1/-1;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--coral));transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.build.done{border-color:var(--teal)}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.todo label{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:start;font-size:.88rem;cursor:pointer}
+.todo input{accent-color:var(--teal);width:16px;height:16px;margin:2px 0 0}
+.todo input:checked+*,.todo label:has(input:checked){color:var(--muted);text-decoration:line-through}
+.snip{position:relative;border-radius:12px;background:var(--bg);border:1px solid var(--line);min-width:0}
+.snip pre{margin:0;padding:14px;overflow-x:auto;font-family:var(--mono);font-size:.74rem;line-height:1.55;color:var(--ink)}
+.copy{position:absolute;top:8px;right:8px;font:500 .7rem var(--mono);padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--ochre)}
+
+/* sequence diagram */
+.seq-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.seq{min-width:640px;padding:14px 10px 18px}
+.lanes{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-family:var(--mono);font-size:.72rem;color:var(--teal);padding-bottom:8px;border-bottom:1px solid var(--line)}
+.srow{position:relative;height:42px;background:linear-gradient(90deg,transparent calc(12.5% - 1px),var(--line) calc(12.5% - 1px) calc(12.5% + 1px),transparent calc(12.5% + 1px) calc(37.5% - 1px),var(--line) calc(37.5% - 1px) calc(37.5% + 1px),transparent calc(37.5% + 1px) calc(62.5% - 1px),var(--line) calc(62.5% - 1px) calc(62.5% + 1px),transparent calc(62.5% + 1px) calc(87.5% - 1px),var(--line) calc(87.5% - 1px) calc(87.5% + 1px),transparent calc(87.5% + 1px))}
+.arrow{position:absolute;top:26px;height:2px;background:var(--muted);opacity:.45;transition:opacity .3s,background .3s}
+.arrow::after{content:"";position:absolute;top:-4px;border:5px solid transparent}
+.arrow.r::after{right:-2px;border-left-color:inherit;border-left:7px solid var(--muted)}
+.arrow.l::after{left:-2px;border-right:7px solid var(--muted)}
+.arrow b{position:absolute;bottom:6px;left:0;right:0;text-align:center;font:400 .68rem var(--mono);color:var(--muted);white-space:nowrap}
+.arrow .pkt{position:absolute;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--coral);opacity:0}
+.srow.on .arrow{opacity:1;background:var(--coral)}
+.srow.on .arrow b{color:var(--ink);font-weight:500}
+.srow.on .arrow.r::after{border-left-color:var(--coral)}
+.srow.on .arrow.l::after{border-right-color:var(--coral)}
+.srow.on .arrow.r .pkt{animation:pktr .9s ease-in-out}
+.srow.on .arrow.l .pkt{animation:pktl .9s ease-in-out}
+@keyframes pktr{0%{left:0;opacity:1}100%{left:calc(100% - 10px);opacity:1}}
+@keyframes pktl{0%{left:calc(100% - 10px);opacity:1}100%{left:0;opacity:1}}
+
+/* frame diff demo */
+.fd{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:18px}
+.fd>*{min-width:0}
+.fd-pair{display:flex;gap:12px}
+.fd figure{margin:0;display:grid;gap:6px;justify-items:center}
+.fd canvas{width:160px;max-width:100%;height:auto;border-radius:8px;image-rendering:pixelated;border:1px solid var(--line)}
+.fd figcaption{font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+.fd-side{display:grid;gap:10px}
+.meter{position:relative;height:16px;border-radius:99px;background:var(--line);overflow:hidden}
+.meter .fill{height:100%;width:0;background:var(--teal);transition:width .35s,background .35s}
+.meter .fill.hot{background:var(--coral)}
+.meter .thr{position:absolute;top:-2px;bottom:-2px;left:30%;width:2px;background:var(--ink)}
+.fd-read{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.fd-read span{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.strip{display:flex;gap:8px;min-height:62px;flex-wrap:wrap}
+.strip canvas{width:80px;height:60px;border-radius:6px;animation:snapin .5s cubic-bezier(.2,.7,.2,1);border:2px solid var(--coral)}
+@keyframes snapin{from{transform:scale(1.4) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+
+/* kopi kaki stage */
+.kstage{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;align-items:start}
+.kstage>*{min-width:0}
+.kcard{border:1px solid var(--line);border-radius:22px;background:var(--surface);padding:14px;display:grid;gap:10px;box-shadow:0 24px 50px -32px rgba(10,40,40,.4)}
+.khead{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+.puck{position:relative;width:96px;height:96px;margin:4px auto;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.puck .grille{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,var(--muted) 1.4px,transparent 1.8px) 0 0/8px 8px;opacity:.6}
+.ring{position:absolute;inset:-6px;border-radius:50%;border:3px solid transparent}
+.ring.talk{border-color:var(--coral);animation:ringp 1s ease-in-out infinite}
+.ring.listen{border-color:var(--teal)}
+.ring.alarm{border-color:#e5484d;animation:ringp .4s ease-in-out infinite}
+@keyframes ringp{50%{transform:scale(1.08);opacity:.6}}
+.kchat{display:flex;flex-direction:column;justify-content:flex-end;gap:7px;height:270px;overflow:hidden}
+.kchat .msg{font-size:.8rem}
+.fam .notifs{display:flex;flex-direction:column;gap:8px;min-height:330px;justify-content:flex-start}
+.note-card{border-radius:14px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);font-size:.8rem;animation:slide .45s cubic-bezier(.2,.7,.2,1) both}
+.note-card small{display:block;font-family:var(--mono);font-size:.64rem;color:var(--muted);margin-bottom:2px}
+.note-card.urgent{border-color:#e5484d;background:color-mix(in srgb,#e5484d 12%,var(--bg))}
+.note-card.ok{border-color:var(--teal)}
+.note-card .callbtn{display:inline-block;margin-top:6px;font:600 .72rem var(--body);padding:4px 10px;border-radius:8px;background:#e5484d;color:#fff}
+@keyframes slide{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+
+@media (max-width:860px){.builds{grid-template-columns:1fr}.fd{grid-template-columns:1fr}.kstage{grid-template-columns:1fr}.fam .notifs{min-height:0}}
+footer{padding-block:28px 48px;border-top:1px solid var(--line);font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:36px}
+  .wear{left:0;bottom:-18px}
+  .book{grid-template-columns:repeat(2,1fr)}
+  .plan,.split{grid-template-columns:1fr}
+  .pipe{flex-direction:column}
+  .link{flex:0 0 44px}
+  .link::before{left:50%;right:auto;top:4px;bottom:4px;border-top:0;border-left:2px dashed var(--line)}
+  .link span{left:50%;margin-left:-5px;top:4px;margin-top:0;animation-name:travelv}
+  @keyframes travelv{from{top:4px;opacity:0}15%{opacity:1}85%{opacity:1}to{top:calc(100% - 14px);opacity:0}}
+}
+@media (max-width:420px){.step{grid-template-columns:1fr;gap:2px}.stop{grid-template-columns:56px 18px 1fr;gap:10px}.wear{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+<div class="tiles" aria-hidden="true"></div>
+<main class="wrap">
+
+<nav class="tabs" role="tablist" aria-label="Page sections">
+  <button role="tab" id="t-concept" data-tab="concept" aria-controls="concept" type="button">Concept demo</button>
+  <button role="tab" id="t-plan" data-tab="plan" aria-controls="plan" type="button">Track plan</button>
+  <button role="tab" id="t-sol" data-tab="sol" aria-controls="sol" type="button">Sol · tech research</button>
+  <button role="tab" id="t-neon" data-tab="neon" aria-controls="neon" type="button">Neon · models &amp; market</button>
+  <button role="tab" id="t-kopi" data-tab="kopi" aria-controls="kopi" type="button">Kopi Kaki · seniors</button>
+</nav>
+
+<div class="panel" id="concept" role="tabpanel" aria-labelledby="t-concept">
+<header class="hero">
+  <div>
+    <div class="brand"><span class="dot"></span>AI Voice Hackathon · JTC LaunchPad · 28 Nov</div>
+    <h1>Jalan sees the trip <em>with you.</em></h1>
+    <p class="lede">A clip-on camera that talks. Ask what you're looking at, plan the day out loud, and come home with a narrated scrapbook it built while you walked.</p>
+    <div class="chips">
+      <span class="chip"><b>●</b> ESP32-S3 camera + mic</span>
+      <span class="chip"><b>●</b> GPT Realtime voice + vision</span>
+      <span class="chip"><b>●</b> Offline wake word</span>
+      <span class="chip"><b>●</b> Singapore open data</span>
+    </div>
+    <div class="cta">
+      <button class="btn" id="replay" type="button">Replay the demo</button>
+      <a class="btn ghost" href="#how" style="text-decoration:none">How it works</a>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="phone" aria-label="Simulated conversation with Jalan">
+      <div class="screen">
+        <div class="vf">
+          <canvas id="scene" width="640" height="420" aria-hidden="true"></canvas>
+          <div class="hud"><span class="rec"><i></i>LIVE · CHINATOWN</span><span id="clock">11:32</span></div>
+          <div class="scan" id="scan"></div>
+          <div class="flash" id="flash"></div>
+          <div class="tag" id="tag">frame → gpt-realtime · 640×480 JPEG</div>
+        </div>
+        <div class="chat" id="chat" aria-live="polite"></div>
+        <div class="bar"><span id="state">listening</span><div class="wave" id="wave"></div><span class="mem" id="mem">♥ 3</span></div>
+      </div>
+    </div>
+    <div class="wear" aria-hidden="true">
+      <div class="chipbox"><div class="lens"></div><div class="led" id="led"></div></div>
+      <div class="state" id="wstate">"Hi Jalan"</div>
+      XIAO ESP32-S3
+    </div>
+  </div>
+</header>
+
+<section id="how">
+  <div class="sec-head">
+    <span class="eyebrow">How it works</span>
+    <h2>The chip listens and looks. The cloud thinks.</h2>
+    <p>The ESP32 stays thin. It wakes on a word, streams audio and frames to a laptop relay, and the relay holds the GPT Realtime session and the tools.</p>
+  </div>
+  <div class="pipe">
+    <div class="node"><span class="k">01 · wearable</span><h3>ESP32-S3</h3><p>WakeNet hears "Hi ESP". A custom "Hi Jalan" needs a trained model. Streams 16 kHz mic audio and a VGA JPEG when you ask.</p></div>
+    <div class="link" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="node"><span class="k">02 · laptop relay</span><h3>Node / Python</h3><p>Holds the API key. Resamples to 24 kHz PCM16, attaches the frame as <code>input_image</code>, runs tools.</p></div>
+    <div class="link" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="node"><span class="k">03 · model</span><h3>gpt-realtime-2.1-mini</h3><p>Speech in, speech out, with images and function calls in the same session.</p></div>
+    <div class="link" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="node"><span class="k">04 · phone</span><h3>Web app</h3><p>Plays the voice in your earbuds, shows the transcript, builds the scrapbook live.</p></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--coral)"></i>audio</span><span><i style="background:var(--teal)"></i>camera frames</span><span><i style="background:var(--ochre)"></i>tool results</span></div>
+
+  <div class="split">
+    <div>
+      <span class="eyebrow">On the chip · works offline</span>
+      <ul>
+        <li><code>WakeNet</code><span>Wake word, a few hundred KB. Starts the stream.</span></li>
+        <li><code>MultiNet</code><span>"Take a photo", "save this moment", "stop". Still works when WiFi drops.</span></li>
+        <li><code>frame diff</code><span>Plain C pixel compare. Auto-snaps when the scene changes.</span></li>
+      </ul>
+    </div>
+    <div>
+      <span class="eyebrow">In the cloud · tools</span>
+      <ul>
+        <li><code>get_weather</code><span>NEA two-hour forecast from data.gov.sg.</span></li>
+        <li><code>find_nearby</code><span>STB tourism hub for attractions and hawker centres, OneMap for walking routes.</span></li>
+        <li><code>next_bus</code><span>Live bus arrivals from LTA DataMall.</span></li>
+        <li><code>save_memory</code><span>JPEG plus a short voice note, timestamped.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">A day with Jalan</span>
+    <h2>It plans, narrates and remembers.</h2>
+  </div>
+  <div class="day">
+    <div class="stop"><time>09:00</time><span class="pin"></span><div><h3>Plan out loud</h3><p class="say">"Half a day in Chinatown, I like temples and cheap food."</p><p>Builds a walking route around the 3 pm rain in the NEA forecast.</p></div></div>
+    <div class="stop"><time>11:30</time><span class="pin"></span><div><h3>Ask what you see</h3><p class="say">"What's on that tower?"</p><p>Grabs a frame and explains the gopuram of Sri Mariamman Temple, built 1827.</p></div></div>
+    <div class="stop"><time>12:40</time><span class="pin"></span><div><h3>Read the menu</h3><p>Reads a hawker stall's signboard aloud and translates it, useful for low-vision travellers too.</p></div></div>
+    <div class="stop"><time>15:05</time><span class="pin"></span><div><h3>Reroute for rain</h3><p>Moves the museum earlier and tells you which bus to catch, using LTA arrivals.</p></div></div>
+    <div class="stop"><time>All day</time><span class="pin"></span><div><h3>Snap memories</h3><p>Auto-captures when the scene changes and when you say "save this moment".</p></div></div>
+    <div class="stop"><time>21:00</time><span class="pin"></span><div><h3>Get the scrapbook</h3><p>A narrated recap of the day, ready to share with family.</p></div></div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">The take-home</span>
+    <h2>Your trip, scrapbooked while you walked.</h2>
+    <p>Example entries. Each one is a frame from the wearable, a caption from the model and your own voice note.</p>
+  </div>
+  <div class="book">
+    <figure class="polaroid" style="margin:0"><div class="ph b"></div><figcaption><strong>The gopuram</strong><small>11:32 · Sri Mariamman Temple</small><div class="vn"><b></b><span class="w"></span></div></figcaption></figure>
+    <figure class="polaroid" style="margin:0"><div class="ph c"></div><figcaption><strong>Chicken rice queue</strong><small>12:41 · Maxwell Food Centre</small><div class="vn"><b></b><span class="w"></span></div></figcaption></figure>
+    <figure class="polaroid" style="margin:0"><div class="ph a"></div><figcaption><strong>Rain's coming</strong><small>15:02 · Ann Siang Hill</small><div class="vn"><b></b><span class="w"></span></div></figcaption></figure>
+    <figure class="polaroid" style="margin:0"><div class="ph d"></div><figcaption><strong>Lights on the river</strong><small>19:48 · Clarke Quay</small><div class="vn"><b></b><span class="w"></span></div></figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">Tonight's plan</span>
+    <h2>Three hours, one working demo.</h2>
+  </div>
+  <div class="plan">
+    <div class="steps">
+      <div class="step"><time>6:00–6:45</time><p>XIAO camera streams JPEGs over WiFi to the laptop. Phone camera as fallback.</p></div>
+      <div class="step"><time>6:45–7:30</time><p>Relay talks to GPT Realtime. Push-to-talk and "what am I looking at" work.</p></div>
+      <div class="step"><time>7:30–8:15</time><p>Tools, auto-snap and the scrapbook page.</p></div>
+      <div class="step"><time>8:15–8:45</time><p>Wake word and offline commands. Polish.</p></div>
+      <div class="step"><time>8:45–9:00</time><p>Record a backup demo video on our own hotspot. Submit.</p></div>
+    </div>
+    <div>
+      <div class="risks">
+        <div class="risk"><h3>Venue WiFi</h3><p>Run everything on a phone hotspot. Keep the backup video.</p></div>
+        <div class="risk"><h3>Noise and echo</h3><p>Push-to-talk and earbuds. Laptop mic as fallback.</p></div>
+        <div class="risk"><h3>No XIAO example in OpenAI's SDK</h3><p>Borrow omiGlass's camera code for this board. It sends over BLE, so add WiFi.</p></div>
+      </div>
+      <div class="tracks">
+        <span class="chip"><b>●</b> OpenAI track</span>
+        <span class="chip"><b>●</b> Real World Impact</span>
+        <span class="chip"><b>○</b> ElevenLabs voice, if time allows</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<div class="panel" id="plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+  <section class="rhead">
+    <div class="sec-head">
+      <span class="eyebrow">Track plan · merged from Sol and Neon reviews</span>
+      <h2>Kopi Kaki leads. The Puck takes Inworld. Jalan only if GPT-Live works.</h2>
+      <p>Both reviewers put Kopi Kaki in the ElevenLabs track and the Real World Impact prize, and the Game Master Puck in Inworld. Jalan fits the OpenAI track best, but that track may require GPT-Live.</p>
+    </div>
+    <p class="note">Ask at kickoff: Does the OpenAI track require <code>gpt-live-1.1</code>? Must the Impact entry be a ChatGPT Site? Can one team enter different projects in different tracks?</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">One entry per track</span><h2>What each judge must see</h2></div>
+    <div class="tbl reveal"><table class="wide">
+      <thead><tr><th>Track</th><th>Entry</th><th>Sponsor feature to show</th><th>Moment that wins</th><th>Cut for 3 hours</th></tr></thead>
+      <tbody>
+        <tr><td><b>ElevenLabs</b></td><td>Kopi Kaki</td><td>ElevenAgents language detection and tool calls, plus an instant voice clone</td><td>Mum switches to Mandarin and says "have Mei call me after dinner". The request appears on the family view while she's talking.</td><td>Thud detector and ESP32 relay. Browser mic first.</td></tr>
+        <tr><td><b>Real World Impact</b></td><td>Kopi Kaki</td><td>Family view built as a ChatGPT Site, opened on a second phone</td><td>The family taps "I'll call tonight" and Mum hears it acknowledged.</td><td>Accounts, notifications, medical history. Seed the data.</td></tr>
+        <tr><td><b>Inworld</b></td><td>Game Master Puck</td><td>Inworld Realtime with TTS-2 emotion tags like <code>[nervous]</code>, and barge-in</td><td>A judge reveals a clue, and a suspect's calm alibi cracks into a nervous stammer. The judge interrupts mid-sentence.</td><td>Camera clue reading. Two suspects, clickable clue cards, fixed solution.</td></tr>
+        <tr><td><b>OpenAI</b></td><td>Jalan</td><td><code>gpt-live-1.1</code> full duplex with vision delegation, or <code>gpt-realtime-2.1-mini</code> if allowed</td><td>A judge holds up an image, asks about it, interrupts the answer, then dictates a caption. The scrapbook card saves live.</td><td>Wake word, offline commands, auto-snap, all Singapore APIs except cached weather.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Where they disagree</span><h2>Three calls, and my pick</h2></div>
+    <div class="cards three">
+      <div class="card reveal" style="--i:0"><span class="k">Voice clone</span><h3>Keep it</h3><p>Sol cuts it as risk. Neon keeps it. An instant clone takes about 5 minutes and is the emotional hook. Use a teammate's voice, with consent.</p></div>
+      <div class="card reveal" style="--i:1"><span class="k">Urgent alert</span><h3>Stretch goal</h3><p>Neon wants a real ElevenAgents outbound phone call. It needs telephony setup, so add it only after the main demo works.</p></div>
+      <div class="card reveal" style="--i:2"><span class="k">Jalan's model</span><h3>Decide at kickoff</h3><p>Neon says build on GPT-Live now. Sol says confirm the rule first. Asking takes one minute and saves a rebuild.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Who builds what</span><h2>Split by team size</h2></div>
+    <div class="steps">
+      <div class="step reveal" style="--i:0"><time>2 people</time><p>Both on Kopi Kaki and its ChatGPT Site. Add the Puck only if the Inworld workshop starter runs.</p></div>
+      <div class="step reveal" style="--i:1"><time>3 people</time><p>Two on Kopi Kaki and the Site, one on the Puck. The Puck needs no hardware.</p></div>
+      <div class="step reveal" style="--i:2"><time>4 people</time><p>Add one person on Jalan, only if XIAO WiFi streaming works early. Otherwise a second person on the Puck.</p></div>
+      <div class="step reveal" style="--i:3"><time>Everyone</time><p>Stop building at 8:30. Rehearse and record a backup video.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Kopi Kaki · 2-minute demo</span><h2>The script</h2></div>
+    <div class="steps">
+      <div class="step reveal" style="--i:0"><time>0:00–0:20</time><p>Hook. One in four Singaporeans will be 65+ by 2030. Families want a daily signal without a camera on Mum.</p></div>
+      <div class="step reveal" style="--i:1"><time>0:20–0:55</time><p>Live check-in in Mei's voice. Mum answers in Singlish, switches to Mandarin, and asks for a callback.</p></div>
+      <div class="step reveal" style="--i:2"><time>0:55–1:30</time><p>The request appears on the ChatGPT Site on a second phone. The family acknowledges it, and Kopi Kaki tells Mum.</p></div>
+      <div class="step reveal" style="--i:3"><time>1:30–2:00</time><p>Show the safety alert with a panic button, put the Site's QR on screen, close.</p></div>
+    </div>
+  </section>
+</div>
+
+<div class="panel" id="sol" role="tabpanel" aria-labelledby="t-sol" hidden>
+  <section class="rhead">
+    <div class="sec-head">
+      <span class="eyebrow">Research by Sol · GPT-6.2 Sol</span>
+      <h2>Build ESP32 → laptop relay → gpt-realtime-2.1-mini.</h2>
+      <p>Wearable camera and mic, playback on the laptop or a headset. Demo one landmark question, one weather-aware suggestion and one saved photo with a voice note.</p>
+    </div>
+    <p class="note">Subagent research, not yet checked by hand. Confirm model names and prices in the first hour. The OpenAI track may be "Best Use of Conversational GPT Live", so ask at kickoff whether gpt-realtime qualifies.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Watch one turn</span><h2>What travels where, step by step</h2><p>One push-to-talk question with a tool call. The highlighted row is the message in flight.</p></div>
+    <div class="seq-wrap"><div class="seq" id="seq"></div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Build tonight · from Sol</span><h2>Four things to build, in order</h2><p>Tick steps as you go. Ticks stay in your browser only.</p></div>
+    <div class="builds">
+      <article class="build reveal" style="--i:0" data-id="sol-relay">
+        <header><span class="time">45 min</span><h3>1 · Laptop relay to GPT Realtime</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">npm i ws, set OPENAI_API_KEY</label></li>
+          <li><label><input type="checkbox">Open the Realtime socket, send session.update</label></li>
+          <li><label><input type="checkbox">Accept the ESP32 on port 8080, split audio from JPEG by the FF D8 header</label></li>
+          <li><label><input type="checkbox">Upsample 16 kHz to 24 kHz before append</label></li>
+          <li><label><input type="checkbox">Log every server event type to the console</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>import WebSocket, { WebSocketServer } from "ws";
+const oa = new WebSocket(
+  "wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini",
+  { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } });
+const send = (o) =&gt; oa.send(JSON.stringify(o));
+let lastJpeg = null;
+
+oa.on("open", () =&gt; send({ type: "session.update", session: {
+  type: "realtime",
+  instructions: "You are Jalan, a warm Singapore travel guide. Keep answers under 3 sentences.",
+  audio: { input: { turn_detection: null } },   // push-to-talk
+  tools: TOOLS,
+}}));
+oa.on("message", (m) =&gt; console.log(JSON.parse(m).type));
+
+new WebSocketServer({ port: 8080 }).on("connection", (esp) =&gt; {
+  esp.on("message", (buf, isBinary) =&gt; {
+    if (!isBinary) return onControl(JSON.parse(buf));
+    if (buf[0] === 0xff &amp;&amp; buf[1] === 0xd8) { lastJpeg = buf.toString("base64"); return; }
+    send({ type: "input_audio_buffer.append",
+           audio: upsample16to24(buf).toString("base64") });
+  });
+});</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:1" data-id="sol-ptt">
+        <header><span class="time">30 min</span><h3>2 · Push-to-talk with the camera frame</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">ESP32 button sends {"type":"ptt_release"}</label></li>
+          <li><label><input type="checkbox">Attach lastJpeg as input_image, then commit and respond</label></li>
+          <li><label><input type="checkbox">Forward output audio deltas to the phone page</label></li>
+          <li><label><input type="checkbox">Test "what am I looking at" on a printed landmark photo</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>function onControl(m) {
+  if (m.type !== "ptt_release") return;
+  if (lastJpeg) send({ type: "conversation.item.create", item: {
+    type: "message", role: "user",
+    content: [{ type: "input_image",
+                image_url: `data:image/jpeg;base64,${lastJpeg}` }] }});
+  send({ type: "input_audio_buffer.commit" });
+  send({ type: "response.create" });
+}
+// Check the audio delta event name in the server log,
+// then forward its base64 audio to the phone over a second socket.</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:2" data-id="sol-tools">
+        <header><span class="time">30 min</span><h3>3 · Weather and save_memory tools</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Declare get_weather and save_memory in TOOLS</label></li>
+          <li><label><input type="checkbox">On a function call, fetch NEA, reply with function_call_output</label></li>
+          <li><label><input type="checkbox">save_memory writes jpg + wav + caption to ./memories</label></li>
+          <li><label><input type="checkbox">Phone page polls ./memories and shows polaroids</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>const TOOLS = [
+  { type: "function", name: "get_weather",
+    description: "Two-hour weather forecast for a Singapore area",
+    parameters: { type: "object", required: ["area"],
+      properties: { area: { type: "string" } } } },
+  { type: "function", name: "save_memory",
+    description: "Save the current photo and voice note to the trip scrapbook",
+    parameters: { type: "object", required: ["label"],
+      properties: { label: { type: "string" } } } },
+];
+// NEA forecast: https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast
+async function answerTool(call_id, output) {
+  send({ type: "conversation.item.create",
+         item: { type: "function_call_output", call_id, output: JSON.stringify(output) } });
+  send({ type: "response.create" });
+}</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:3" data-id="sol-demo">
+        <header><span class="time">15 min</span><h3>4 · Demo insurance</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Run the whole stack on a phone hotspot once</label></li>
+          <li><label><input type="checkbox">Cap tool calls at 3 s, fall back to cached data</label></li>
+          <li><label><input type="checkbox">Rehearse: landmark question, weather reroute, save memory</label></li>
+          <li><label><input type="checkbox">Screen-record one clean run as the backup</label></li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">OpenAI voice and vision</span><h2>Which model, and what it costs</h2></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Model</th><th>Images in a voice session</th><th>Rough cost</th><th>Use it for</th></tr></thead>
+      <tbody>
+        <tr><td><code>gpt-realtime-2.1-mini</code></td><td>Yes, still images, plus function calls</td><td class="num">~1.5¢ / min of speech</td><td><b>Our pick.</b> Cheap enough for the whole night</td></tr>
+        <tr><td><code>gpt-realtime-2.1</code></td><td>Yes, still images, plus function calls</td><td class="num">~4.8¢ / min of speech</td><td>Swap in if mini's answers are weak</td></tr>
+        <tr><td><code>gpt-live-1.1</code></td><td>Hands camera work to a separate backend</td><td class="num">5¢ / active min, 2¢ / paused min</td><td>Full duplex. Talks and listens at once</td></tr>
+      </tbody>
+    </table></div>
+    <p class="fine">Costs assume 30 s of user speech and 30 s of assistant speech per minute, before history, images and tools. No Realtime model takes a live video track. Send frames as images.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">ESP32 starting points</span><h2>Open-source code we can borrow</h2><p>None of these has a XIAO ESP32-S3 Sense example, so expect some board porting.</p></div>
+    <div class="cards">
+      <div class="card"><span class="k">OpenAI · esp32 branch</span><h3>openai-realtime-embedded</h3><p>Freenove S3-WROOM and Sonatino. Open issues for connection failures, reboots and image input.</p></div>
+      <div class="card"><span class="k">Espressif</span><h3>esp-webrtc-solution / openai_demo</h3><p>Verified on S3-Korvo-2 with Opus and echo cancellation. Needs ESP-IDF and flashing.</p></div>
+      <div class="card"><span class="k">OpenAI · experimental</span><h3>openai-live-esp32</h3><p>GPT-Live on Waveshare, Sonatino, M5Stack CoreS3. Camera capture on some boards. No echo cancellation.</p></div>
+      <div class="card"><span class="k">Community</span><h3>ElatoAI</h3><p>Arduino S3 voice over WebSocket and Opus. No camera path.</p></div>
+      <div class="card"><span class="k">Community</span><h3>xiaozhi-esp32</h3><p>Takes photos through MCP and sends them to a separate vision service.</p></div>
+      <div class="card"><span class="k">DFRobot</span><h3>DFR1154 demo</h3><p>Voice plus image example for DFRobot's own camera board.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Wire recipe</span><h2>How one push-to-talk turn flows</h2></div>
+    <ol class="flow">
+      <li><b>ESP32 → laptop</b><span>Binary PCM and on-demand VGA JPEGs over a local WebSocket.</span></li>
+      <li><b>Laptop → OpenAI</b><span>Base64 24 kHz mono PCM16 little-endian, in 20–40 ms chunks, via <code>input_audio_buffer.append</code>.</span></li>
+      <li><b>Button released</b><span>Add the JPEG as an <code>input_image</code> data URL, commit the audio, request a response.</span></li>
+      <li><b>Reply</b><span>Stream audio deltas into a small playback buffer.</span></li>
+      <li><b>Memories</b><span>Save periodic captures locally. Upload only the frame the question needs.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="split" style="margin-top:0">
+      <div><span class="eyebrow">Tools</span><ul>
+        <li><code>get_weather</code><span>Singapore NEA two-hour forecast.</span></li>
+        <li><code>find_nearby</code><span>Google Places Nearby Search, or a curated list with keyless Maps walking links.</span></li>
+        <li><code>translate</code><span>Single phrases in-session. <code>gpt-realtime-translate</code> for continuous interpreting.</span></li>
+        <li><code>save_memory</code><span>Timestamped JPEG and short WAV.</span></li>
+      </ul></div>
+      <div><span class="eyebrow">Demo risks</span>
+        <div class="risks" style="margin-top:10px">
+          <div class="risk"><h3>WiFi or API failure</h3><p>Preflight key and model on a private hotspot. Keep a labelled recording.</p></div>
+          <div class="risk"><h3>Noise or echo</h3><p>Push-to-talk and a headset. Laptop mic as fallback.</p></div>
+          <div class="risk"><h3>Slow or wrong answers</h3><p>One fresh, well-lit frame. Cap tool wait time. Cache area data.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Sources</span>
+    <ul class="src">
+      <li><a href="https://developers.openai.com/api/docs/models" target="_blank" rel="noopener">OpenAI model catalog</a></li>
+      <li><a href="https://developers.openai.com/api/docs/guides/realtime-conversations" target="_blank" rel="noopener">Realtime conversations guide</a></li>
+      <li><a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noopener">OpenAI pricing</a></li>
+      <li><a href="https://developers.openai.com/api/docs/models/gpt-live-1.1" target="_blank" rel="noopener">GPT-Live 1.1</a></li>
+      <li><a href="https://github.com/openai/openai-realtime-embedded/tree/esp32" target="_blank" rel="noopener">openai-realtime-embedded (esp32)</a></li>
+      <li><a href="https://github.com/espressif/esp-webrtc-solution/tree/main/solutions/openai_demo" target="_blank" rel="noopener">Espressif openai_demo</a></li>
+      <li><a href="https://github.com/openai/openai-live-esp32" target="_blank" rel="noopener">openai-live-esp32</a></li>
+      <li><a href="https://github.com/akdeb/ElatoAI" target="_blank" rel="noopener">ElatoAI</a></li>
+      <li><a href="https://github.com/78/xiaozhi-esp32/blob/main/docs/mcp-protocol.md" target="_blank" rel="noopener">xiaozhi MCP protocol</a></li>
+      <li><a href="https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/" target="_blank" rel="noopener">XIAO ESP32-S3 hardware</a></li>
+      <li><a href="https://data.gov.sg/datasets/d_3f9e064e25005b0e42969944ccaf2e7a/view" target="_blank" rel="noopener">NEA 2-hour forecast</a></li>
+    </ul>
+  </section>
+</div>
+
+<div class="panel" id="neon" role="tabpanel" aria-labelledby="t-neon" hidden>
+  <section class="rhead">
+    <div class="sec-head">
+      <span class="eyebrow">Research by Neon · Gemini 4 Neon</span>
+      <h2>Keep the chip for triggers. Win on the scrapbook.</h2>
+      <p>On-chip models handle the wake word, offline commands and auto-snaps. Vision and conversation go to the cloud. The standout is a proactive, hands-free loop that ends in something you can share.</p>
+    </div>
+    <p class="note">Subagent research, not yet checked by hand. Neon suggested <code>gpt-4o-mini</code> for vision. Use <code>gpt-realtime-2.1-mini</code> instead, since it takes images inside the voice session.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">See it work · frame-diff auto-snap</span><h2>The chip decides when to take a photo</h2><p>Each frame is shrunk to a 40×30 grey grid and compared with the last one. When more than 30% of the cells change, it snaps. This is a simulation of the C code below.</p></div>
+    <div class="fd">
+      <div class="fd-pair">
+        <figure><canvas id="fdPrev" width="160" height="120"></canvas><figcaption>previous</figcaption></figure>
+        <figure><canvas id="fdCur" width="160" height="120"></canvas><figcaption>current</figcaption></figure>
+      </div>
+      <div class="fd-side">
+        <div class="meter"><div class="fill" id="fdFill"></div><div class="thr"></div></div>
+        <div class="fd-read"><span id="fdPct">0%</span> of cells changed · snap above 30%</div>
+        <div class="strip" id="fdStrip" aria-label="Auto-snapped frames"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Build tonight · from Neon</span><h2>Four things to build on the chip and around it</h2><p>Tick steps as you go. Ticks stay in your browser only.</p></div>
+    <div class="builds">
+      <article class="build reveal" style="--i:0" data-id="neon-omi">
+        <header><span class="time">45 min</span><h3>1 · Flash omiGlass on the XIAO</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Clone github.com/BasedHardware/omi and open the omiGlass firmware</label></li>
+          <li><label><input type="checkbox">Board: XIAO_ESP32S3, PSRAM set to OPI</label></li>
+          <li><label><input type="checkbox">omiGlass sends over BLE to a phone app. Keep its camera setup, add a WiFi WebSocket client</label></li>
+          <li><label><input type="checkbox">See a JPEG and an audio chunk arrive on the laptop</label></li>
+        </ul>
+      </article>
+
+      <article class="build reveal" style="--i:1" data-id="neon-sr">
+        <header><span class="time">40 min</span><h3>2 · Wake word and offline commands</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">esp-sr needs ESP-IDF, not Arduino. Use the built-in "Hi ESP" wake word</label></li>
+          <li><label><input type="checkbox">On wake, start streaming to the relay</label></li>
+          <li><label><input type="checkbox">Register 3 MultiNet commands</label></li>
+          <li><label><input type="checkbox">Command 1 saves a photo even with WiFi off</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>// After the AFE + MultiNet are initialised (see esp-sr examples)
+esp_mn_commands_clear();
+esp_mn_commands_add(1, "take a photo");
+esp_mn_commands_add(2, "save this moment");
+esp_mn_commands_add(3, "stop");
+esp_mn_commands_update();
+
+// In the detect loop
+if (mn_state == ESP_MN_STATE_DETECTED) {
+  int id = multinet-&gt;get_results(model_data)-&gt;command_id[0];
+  if (id == 1 || id == 2) capture_and_queue_jpeg();
+  if (id == 3) stop_streaming();
+}</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:2" data-id="neon-diff">
+        <header><span class="time">25 min</span><h3>3 · Auto-snap on scene change</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Grab a grayscale QVGA frame every 2 s</label></li>
+          <li><label><input type="checkbox">Run scene_changed(), snap a VGA JPEG when true</label></li>
+          <li><label><input type="checkbox">Cool-down of 20 s between auto-snaps</label></li>
+          <li><label><input type="checkbox">Tune the 25 and 30% thresholds walking around the venue</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>// QVGA grayscale (320x240), sample every 8th pixel -&gt; 40x30 grid
+static uint8_t prev[40 * 30];
+
+bool scene_changed(const uint8_t *gray, int w, int h) {
+  int changed = 0, n = 0;
+  for (int y = 0; y &lt; h; y += 8)
+    for (int x = 0; x &lt; w; x += 8, n++) {
+      uint8_t v = gray[y * w + x];
+      if (abs(v - prev[n]) &gt; 25) changed++;
+      prev[n] = v;
+    }
+  return changed * 100 / n &gt; 30;   // more than 30% of cells moved
+}</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:3" data-id="neon-track">
+        <header><span class="time">30 min</span><h3>4 · Second track: ElevenLabs voice</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Only start this if build 1–3 work by 8 pm</label></li>
+          <li><label><input type="checkbox">Create an ElevenLabs agent with the Jalan prompt</label></li>
+          <li><label><input type="checkbox">Caption each frame with OpenAI, push it as contextual_update</label></li>
+          <li><label><input type="checkbox">Register an LTA DataMall key now, it's emailed</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>// ElevenLabs Agents WebSocket, client -&gt; server
+el.send(JSON.stringify({ user_audio_chunk: pcm16k.toString("base64") }));
+
+// After captioning a frame with OpenAI
+el.send(JSON.stringify({
+  type: "contextual_update",
+  text: "Camera now sees: Sri Mariamman Temple gopuram, South Bridge Road.",
+}));</code></pre></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">What runs on an ESP32-S3 with 8 MB</span><h2>On-chip models</h2></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Model</th><th>What it does</th><th>For Jalan</th></tr></thead>
+      <tbody>
+        <tr><td><code>ESP-SR WakeNet</code></td><td>Up to 5 wake words at once. Built-ins include "Hi, ESP", "Alexa", "Jarvis". Custom words via Espressif's pipeline.</td><td><span class="pill good">use</span> Wake word</td></tr>
+        <tr><td><code>ESP-SR MultiNet</code></td><td>200–300 offline commands in English or Chinese. Edit the list in code, no retraining.</td><td><span class="pill good">use</span> "Take a photo", "save this"</td></tr>
+        <tr><td><code>ESP-DL / ESP-WHO</code></td><td>INT8 face, person and QR detection on QVGA/VGA frames.</td><td><span class="pill">maybe</span> Not needed tonight</td></tr>
+        <tr><td><code>TFLite Micro / Edge Impulse</code></td><td>Small INT8 audio or vision models, including FOMO object detection.</td><td><span class="pill">maybe</span> Needs training time</td></tr>
+        <tr><td><code>llama2.c / esp32-llm</code></td><td>260K–1.4M parameter story models at ~8–22 tokens/s.</td><td><span class="pill bad">skip</span> Party trick only</td></tr>
+      </tbody>
+    </table></div>
+    <p class="fine">For auto-snaps, a plain frame-difference check in C is faster to build and more reliable than training a vision model tonight.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Voice platforms</span><h2>ElevenLabs and Inworld</h2><p>Neither has an official ESP32 SDK. Route the board through a small WebSocket proxy, which also keeps API keys off the device.</p></div>
+    <div class="split" style="margin-top:0">
+      <div><span class="eyebrow">ElevenLabs Agents</span><ul>
+        <li><code>socket</code><span>Direct WebSocket conversation endpoint, widely used with ESP32-S3.</span></li>
+        <li><code>images</code><span>Sol's later review found ElevenAgents now takes image attachments on compatible models. Otherwise caption the frame and send it as a <code>contextual_update</code>.</span></li>
+        <li><code>strength</code><span>Expressive, multilingual tour-guide narration.</span></li>
+      </ul></div>
+      <div><span class="eyebrow">Inworld</span><ul>
+        <li><code>realtime</code><span>OpenAI-compatible Realtime API with speech-to-text, LLM and TTS, voice detection and barge-in.</span></li>
+        <li><code>tts</code><span>TTS-2 and TTS-2 Flash with inline emotion tags like <code>[nervous]</code> and <code>[whisper]</code>.</span></li>
+        <li><code>strength</code><span>A characterful local-guide persona. The relay barely changes.</span></li>
+      </ul></div>
+    </div>
+    <p class="fine">Track plan: OpenAI as the brain for the OpenAI track and Real World Impact. Swap only the voice layer to also enter ElevenLabs or Inworld, if the main build works by 8 pm.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Prior art</span><h2>Who has tried this already</h2></div>
+    <div class="cards">
+      <div class="card"><span class="k">Glasses</span><h3>Ray-Ban Meta</h3><p>Look-and-ask voice and camera. No display.</p></div>
+      <div class="card"><span class="k">Glasses · open source</span><h3>Brilliant Labs Frame</h3><p>Open glasses with a small OLED display.</p></div>
+      <div class="card"><span class="k">Pin · discontinued</span><h3>Humane AI Pin</h3><p>Overheating, 3–5 s latency, tried to replace the phone.</p></div>
+      <div class="card"><span class="k">Handheld</span><h3>Rabbit R1</h3><p>Brittle app automation.</p></div>
+      <div class="card"><span class="k">Memory capture</span><h3>Limitless, Plaud</h3><p>Worked as quiet companions to the phone.</p></div>
+      <div class="card hl"><span class="k">Open source · same board</span><h3>OpenGlass / omiGlass</h3><p>Runs on the XIAO ESP32-S3 Sense and streams photos and audio to cloud models. Our firmware head start.</p></div>
+    </div>
+    <p class="fine">Lesson: don't demo another "what am I looking at" clone. Show the proactive loop and the scrapbook, and keep the phone as the companion screen.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Singapore impact angle</span><h2>A guide for travellers who need it most</h2><p>Pitch it as a multilingual, hands-free guide that also helps visually impaired and elderly travellers. It reads hawker menus and signs aloud, announces your bus, and narrates heritage sites in English, Mandarin, Malay or Tamil.</p></div>
+    <div class="cards three">
+      <div class="card"><span class="k">STB</span><h3>Tourism Information &amp; Services Hub</h3><p>Verified attractions, food, heritage trails, events.</p></div>
+      <div class="card"><span class="k">SLA</span><h3>OneMap API</h3><p>Geocoding and barrier-free walking routes.</p></div>
+      <div class="card"><span class="k">LTA</span><h3>DataMall</h3><p>Live bus arrivals and MRT alerts.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Sources</span>
+    <ul class="src">
+      <li><a href="https://github.com/espressif/esp-sr" target="_blank" rel="noopener">ESP-SR</a></li>
+      <li><a href="https://github.com/espressif/esp-dl" target="_blank" rel="noopener">ESP-DL</a></li>
+      <li><a href="https://github.com/espressif/esp-who" target="_blank" rel="noopener">ESP-WHO</a></li>
+      <li><a href="https://elevenlabs.io/docs" target="_blank" rel="noopener">ElevenLabs docs</a></li>
+      <li><a href="https://docs.inworld.ai" target="_blank" rel="noopener">Inworld docs</a></li>
+      <li><a href="https://brilliant.xyz" target="_blank" rel="noopener">Brilliant Labs</a></li>
+      <li><a href="https://omi.me" target="_blank" rel="noopener">Omi / omiGlass</a></li>
+      <li><a href="https://tih.stb.gov.sg" target="_blank" rel="noopener">STB TIH</a></li>
+      <li><a href="https://www.onemap.gov.sg/apidocs/" target="_blank" rel="noopener">OneMap API</a></li>
+      <li><a href="https://datamall.lta.gov.sg/" target="_blank" rel="noopener">LTA DataMall</a></li>
+    </ul>
+  </section>
+</div>
+
+<div class="panel" id="kopi" role="tabpanel" aria-labelledby="t-kopi" hidden>
+  <header class="hero">
+    <div>
+      <div class="brand"><span class="dot"></span>Second idea · ElevenLabs track + Real World Impact</div>
+      <h1>Kopi Kaki checks in on <em>Mum</em> every day.</h1>
+      <p class="lede">A small device on the kitchen table that chats in a familiar voice, reminds her about medicine, reads labels, and tells the family when something sounds wrong.</p>
+      <div class="chips">
+        <span class="chip"><b>●</b> ESP32-S3 mic + camera</span>
+        <span class="chip"><b>●</b> ElevenLabs Agent, cloned family voice</span>
+        <span class="chip"><b>●</b> Thud + silence check on the chip</span>
+        <span class="chip"><b>●</b> English, Mandarin, Malay, Tamil</span>
+      </div>
+      <div class="cta"><button class="btn" id="kreplay" type="button">Replay the demo</button></div>
+    </div>
+    <div class="kstage">
+      <div class="kcard">
+        <div class="khead"><span>Kitchen table</span><span id="kclock">08:30</span></div>
+        <div class="puck" aria-hidden="true"><div class="ring" id="kring"></div><div class="grille"></div></div>
+        <div class="kchat" id="kchat" aria-live="polite"></div>
+      </div>
+      <div class="kcard fam">
+        <div class="khead"><span>Daughter's phone</span><span>Kopi Kaki</span></div>
+        <div class="notifs" id="knotes" aria-live="polite"></div>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">The speaker question</span><h2>The XIAO has no speaker. Three ways to give it a voice.</h2><p>The ESP32-S3 can output audio over I2S, but the XIAO Sense board has no amplifier. It also can't pair with a Bluetooth speaker, because it only has Bluetooth Low Energy.</p></div>
+    <div class="cards three">
+      <div class="card hl"><span class="k">Tonight · 0 parts</span><h3>Laptop plays the voice</h3><p>The relay plays ElevenLabs audio through a Bluetooth speaker hidden by the device. It looks like the device talks.</p></div>
+      <div class="card"><span class="k">Product · ~S$5</span><h3>I2S amp + 3 W speaker</h3><p>MAX98357A board. Five wires: BCLK, LRC, DIN, 5V, GND. The relay sends reply audio back down the socket.</p></div>
+      <div class="card"><span class="k">Swap board</span><h3>Speaker built in</h3><p>M5Stack CoreS3 or Atom Echo, ESP32-S3-BOX-3, or a Waveshare S3 audio board.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">How it works</span><h2>Chip listens. ElevenLabs talks. Family sees.</h2></div>
+    <div class="pipe">
+      <div class="node"><span class="k">01 · on the table</span><h3>ESP32-S3</h3><p>Wake word "Hi Kaki", 8:30 am check-in timer, and a loudness check for a thud followed by silence.</p></div>
+      <div class="link" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="node"><span class="k">02 · laptop relay</span><h3>Node</h3><p>Streams 16 kHz audio to the ElevenLabs Agent. Captions label photos with OpenAI and passes the text in.</p></div>
+      <div class="link" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="node"><span class="k">03 · voice</span><h3>ElevenLabs Agent</h3><p>Cloned daughter's voice, with consent. Multilingual. Tools for logging and alerts.</p></div>
+      <div class="link" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="node"><span class="k">04 · family</span><h3>ChatGPT Site</h3><p>Daily summary, callback requests and urgent alerts. Built as a ChatGPT Site for the Impact prize.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Build tonight</span><h2>Four things to build, in order</h2><p>Tick steps as you go. Ticks stay in your browser only.</p></div>
+    <div class="builds">
+      <article class="build reveal" style="--i:0" data-id="kopi-agent">
+        <header><span class="time">30 min</span><h3>1 · ElevenLabs agent</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Record 1–2 min of a teammate's voice, make an instant clone</label></li>
+          <li><label><input type="checkbox">Prompt: warm, short, Singlish-friendly, never gives medical advice</label></li>
+          <li><label><input type="checkbox">Tools: log_checkin, request_callback, alert_family</label></li>
+          <li><label><input type="checkbox">Turn on language detection, then test in the ElevenLabs web widget</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>You are Kopi Kaki, speaking as Mei, the user's daughter.
+Speak warmly in short sentences. Mix in simple Singlish if the user does.
+Every morning ask: did you eat, how did you sleep, any pain.
+Remind about medicine only from the list you are given. Never change a dose.
+Call log_checkin with a one-line summary at the end of each chat.
+If the user mentions a fall, chest pain or confusion, call alert_family at once.</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:1" data-id="kopi-relay">
+        <header><span class="time">45 min</span><h3>2 · ESP32 audio to the agent (after the browser demo works)</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Demo first with the browser mic and the ElevenLabs widget</label></li>
+          <li><label><input type="checkbox">Open the ElevenLabs Agents WebSocket with the agent id</label></li>
+          <li><label><input type="checkbox">Forward 16 kHz PCM as user_audio_chunk, no resampling needed</label></li>
+          <li><label><input type="checkbox">Play returned audio on the laptop's Bluetooth speaker, answer pings</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>// An agent_id-only URL works for public agents.
+// For a private agent, get a signed URL from your server first.
+const el = new WebSocket(
+  `wss://api.elevenlabs.io/v1/convai/conversation?agent_id=${AGENT_ID}`);
+
+esp.on("message", (buf, isBinary) =&gt; {
+  if (isBinary) el.send(JSON.stringify({ user_audio_chunk: buf.toString("base64") }));
+});
+
+el.on("message", (raw) =&gt; {
+  const m = JSON.parse(raw);
+  if (m.type === "audio") speaker.write(Buffer.from(m.audio_event.audio_base_64, "base64"));
+  if (m.type === "ping") el.send(JSON.stringify({ type: "pong", event_id: m.ping_event.event_id }));
+});</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:2" data-id="kopi-thud">
+        <header><span class="time">25 min</span><h3>3 · Safety trigger (stretch)</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">Tonight: a panic button starts the check. Venue noise would keep resetting the silence timer</label></li>
+          <li><label><input type="checkbox">Later: compute loudness per 32 ms mic frame</label></li>
+          <li><label><input type="checkbox">Loud bang arms the timer, any sound disarms it</label></li>
+          <li><label><input type="checkbox">Silence past the limit sends an event to the relay</label></li>
+          <li><label><input type="checkbox">Relay makes the agent ask "Ma, are you okay?" then alerts family</label></li>
+        </ul>
+        <div class="snip"><button class="copy" type="button">Copy</button><pre><code>// 16 kHz mono int16, 512-sample frames (32 ms)
+#define BANG_RMS   8000
+#define QUIET_RMS  300
+#define LIMIT_MS   10000   // 10 s for the demo, 2 min for real life
+static bool armed = false; static int quiet_ms = 0;
+
+void on_audio_frame(const int16_t *s, int n) {
+  int64_t sum = 0;
+  for (int i = 0; i &lt; n; i++) sum += (int32_t)s[i] * s[i];
+  int rms = (int)sqrtf((float)(sum / n));
+
+  if (rms &gt; BANG_RMS)       { armed = true; quiet_ms = 0; }
+  else if (rms &lt; QUIET_RMS) { if (armed) quiet_ms += n * 1000 / 16000; }
+  else                      { armed = false; quiet_ms = 0; }
+
+  if (armed &amp;&amp; quiet_ms &gt; LIMIT_MS) { send_event("thud_then_silence"); armed = false; }
+}</code></pre></div>
+      </article>
+
+      <article class="build reveal" style="--i:3" data-id="kopi-dash">
+        <header><span class="time">30 min</span><h3>4 · Family dashboard</h3><div class="prog"><i></i></div></header>
+        <ul class="todo">
+          <li><label><input type="checkbox">ChatGPT Site: today's summary, callback requests, alerts. Seed example days</label></li>
+          <li><label><input type="checkbox">Each log_checkin and request_callback tool call writes to it</label></li>
+          <li><label><input type="checkbox">"I'll call tonight" button that Kopi Kaki reads back to Mum</label></li>
+          <li><label><input type="checkbox">Demo: teammate plays Mum, judges watch the phone</label></li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="eyebrow">Why it matters</span><h2>Singapore is ageing fast</h2><p>Around one in four citizens will be 65 or older by 2030, and more of them live alone. Kopi Kaki gives families a daily signal without a camera watching Mum all day. The camera only turns on when she holds something up.</p></div>
+  </section>
+</div>
+
+<footer><span>Jalan · "jalan-jalan" means going out to explore</span><span>Concept demo. The conversation is scripted. Research tabs are unverified subagent reports.</span></footer>
+</main>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Viewfinder scene: a stylised temple gopuram between shophouses.
+  const cv = document.getElementById('scene'), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const tiers = ['#e2566f','#e0a43a','#3fa7a0','#e2566f','#f0d36b','#3fa7a0','#e0a43a'];
+  function draw(t){
+    const bob = reduce ? 0 : Math.sin(t/700)*4, sway = reduce ? 0 : Math.sin(t/1300)*6;
+    const sky = ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'#8fd0e6'); sky.addColorStop(1,'#e6f4f2');
+    ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+    ctx.save(); ctx.translate(sway, bob);
+    // clouds
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    const cx = ((t/60) % (W+200)) - 100;
+    [[cx,70],[cx+260,40],[cx-300,95]].forEach(([x,y])=>{ctx.beginPath();ctx.ellipse(x,y,46,14,0,0,7);ctx.ellipse(x+30,y-8,30,12,0,0,7);ctx.fill();});
+    // shophouses
+    const shops = [['#f4b6c2',-20],['#bfe3d6',90],['#f7d488',460],['#a9d3e8',560]];
+    shops.forEach(([c,x])=>{
+      ctx.fillStyle=c; ctx.fillRect(x,170,110,260);
+      ctx.fillStyle='rgba(0,0,0,.12)'; ctx.fillRect(x,170,110,14);
+      ctx.fillStyle='#2c4a49';
+      for(let r=0;r<2;r++)for(let k=0;k<3;k++) ctx.fillRect(x+12+k*32,205+r*70,20,40);
+      ctx.fillStyle='#8a3b2e'; ctx.fillRect(x,350,110,10);
+    });
+    // gopuram tiers
+    const base = 410, cxm = W/2;
+    let w = 240, y = base;
+    tiers.forEach((c,i)=>{
+      const h = 38 - i*2, nw = w - 26;
+      ctx.fillStyle=c;
+      ctx.beginPath(); ctx.moveTo(cxm-w/2,y); ctx.lineTo(cxm+w/2,y); ctx.lineTo(cxm+nw/2,y-h); ctx.lineTo(cxm-nw/2,y-h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.55)';
+      for(let k=-w/2+14;k<w/2-10;k+=18){ctx.beginPath();ctx.arc(cxm+k,y-h/2,3.2,0,7);ctx.fill();}
+      y -= h; w = nw;
+    });
+    ctx.fillStyle='#e0a43a';
+    ctx.beginPath(); ctx.ellipse(cxm,y-10,w/2,12,0,0,7); ctx.fill();
+    ctx.fillRect(cxm-3,y-34,6,18);
+    // entrance
+    ctx.fillStyle='#2a2228'; ctx.beginPath(); ctx.moveTo(cxm-30,base); ctx.lineTo(cxm-30,base-50); ctx.arc(cxm,base-50,30,Math.PI,0); ctx.lineTo(cxm+30,base); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle='#c9b8a4'; ctx.fillRect(0,base,W,H-base);
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  // Mic waveform
+  const wave = document.getElementById('wave');
+  const bars = Array.from({length:22},()=>wave.appendChild(document.createElement('i')));
+  let level = .15;
+  setInterval(()=>bars.forEach(b=>b.style.height = (12 + Math.random()*88*level) + '%'), 120);
+
+  const chat = document.getElementById('chat'), stateEl = document.getElementById('state');
+  const led = document.getElementById('led'), wstate = document.getElementById('wstate');
+  const scan = document.getElementById('scan'), flash = document.getElementById('flash'), tag = document.getElementById('tag');
+  const mem = document.getElementById('mem'), clock = document.getElementById('clock');
+  let memories = 3, timers = [];
+
+  const add = (cls, html) => { const m = document.createElement('div'); m.className = 'msg ' + cls; m.innerHTML = html; chat.appendChild(m); while (chat.children.length > 7) chat.firstChild.remove(); return m; };
+  const typing = () => add('ai', '<span class="typing"><i></i><i></i><i></i></span>');
+  const set = (s, lv, w) => { stateEl.textContent = s; level = lv; if (w) wstate.textContent = w; };
+
+  const script = [
+    [400,  () => { set('wake word · on-chip', .2, 'wake word ✓'); led.classList.add('live'); add('sys','WakeNet · "Hi ESP" detected'); }],
+    [1200, () => { set('you\'re speaking', .9, 'streaming mic'); add('me','What\'s that tower with all the statues on it?'); }],
+    [1600, () => { set('looking', .2, 'capturing frame'); scan.classList.add('on'); }],
+    [900,  () => { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); tag.classList.add('on'); }],
+    [700,  () => { scan.classList.remove('on'); window.__t = typing(); set('thinking', .1); }],
+    [1300, () => { window.__t.remove(); tag.classList.remove('on'); set('Jalan speaking', .7, 'playing reply'); add('ai','That\'s the gopuram of <b>Sri Mariamman Temple</b>, Singapore\'s oldest Hindu temple, from 1827. Every figure is a deity. Shoes off if you go in.'); }],
+    [3600, () => { set('you\'re speaking', .9, 'streaming mic'); add('me','Nice. Where should we eat after?'); }],
+    [1500, () => { set('calling tools', .1); add('tool','<b>get_weather</b>("Chinatown") → rain likely after 3 pm'); }],
+    [900,  () => { add('tool','<b>find_nearby</b>("hawker") → Maxwell Food Centre · 4 min walk'); }],
+    [1200, () => { set('Jalan speaking', .7, 'playing reply'); clock.textContent = '11:34'; add('ai','Rain is likely after 3, so let\'s eat now. <b>Maxwell Food Centre</b> is a 4-minute walk. Want me to save this temple shot?'); }],
+    [3400, () => { set('offline command', .6, 'MultiNet ✓'); add('me','Save this moment.'); }],
+    [900,  () => { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); memories++; mem.textContent = '♥ ' + memories; add('sys','save_memory · "The gopuram" · photo + voice note'); set('listening', .15, '"Hi Jalan"'); led.classList.remove('live'); }],
+    [5000, () => run()],
+  ];
+
+  function run(){
+    timers.forEach(clearTimeout); timers = [];
+    chat.innerHTML = ''; memories = 3; mem.textContent = '♥ 3'; clock.textContent = '11:32';
+    scan.classList.remove('on'); tag.classList.remove('on'); led.classList.remove('live'); set('listening', .15, '"Hi Jalan"');
+    let t = 0;
+    script.forEach(([d, fn]) => { t += d; timers.push(setTimeout(fn, t)); });
+  }
+  document.getElementById('replay').addEventListener('click', run);
+  run();
+
+  // Tabs, routed on the hash so a teammate can be sent straight to #sol or #neon.
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function show(name){
+    tabs.forEach(b => {
+      const on = b.dataset.tab === name;
+      b.setAttribute('aria-selected', on);
+      b.tabIndex = on ? 0 : -1;
+      document.getElementById(b.dataset.tab).hidden = !on;
+    });
+  }
+  const route = () => { const h = location.hash.slice(1); if (tabs.some(b => b.dataset.tab === h)) show(h); };
+  tabs.forEach(b => b.addEventListener('click', () => { show(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); }));
+  addEventListener('hashchange', route);
+  show('concept'); route();
+
+  // Sequence diagram for one push-to-talk turn.
+  const lanes = ['ESP32', 'Laptop relay', 'OpenAI Realtime', 'Phone'];
+  const seqSteps = [
+    [0,1,'PCM 16 kHz chunks + JPEG (FF D8)'],
+    [1,2,'input_audio_buffer.append · 24 kHz'],
+    [0,1,'{"type":"ptt_release"}'],
+    [1,2,'conversation.item.create · input_image'],
+    [1,2,'input_audio_buffer.commit + response.create'],
+    [2,1,'function call · get_weather'],
+    [1,2,'function_call_output + response.create'],
+    [2,1,'output audio deltas + transcript'],
+    [1,3,'voice to earbuds, transcript on screen'],
+  ];
+  const seq = document.getElementById('seq');
+  seq.innerHTML = '<div class="lanes">' + lanes.map(l => `<span>${l}</span>`).join('') + '</div>';
+  const rows = seqSteps.map(([a, b, label]) => {
+    const r = document.createElement('div'); r.className = 'srow';
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    r.innerHTML = `<div class="arrow ${b > a ? 'r' : 'l'}" style="left:${(lo + .5) * 25}%;width:${(hi - lo) * 25}%"><b></b><span class="pkt"></span></div>`;
+    r.querySelector('b').textContent = label;
+    seq.appendChild(r); return r;
+  });
+  let si = 0;
+  const stepSeq = () => { rows.forEach(r => r.classList.remove('on')); void seq.offsetWidth; rows[si].classList.add('on'); si = (si + 1) % rows.length; };
+  stepSeq(); if (!reduce) setInterval(stepSeq, 1400);
+
+  // Frame-diff auto-snap simulation (40x30 grey grid).
+  const GW = 40, GH = 30, fdPrev = document.getElementById('fdPrev'), fdCur = document.getElementById('fdCur');
+  const fill = document.getElementById('fdFill'), pctEl = document.getElementById('fdPct'), strip = document.getElementById('fdStrip');
+  let sceneId = 0, prevGrid = null, tick = 0;
+  function sceneGrid(id){
+    const g = new Uint8Array(GW * GH), rnd = (k) => { const x = Math.sin(id * 97.1 + k * 13.7) * 43758.5; return x - Math.floor(x); };
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) g[y * GW + x] = 200 - y * 3;
+    for (let b = 0; b < 4; b++) {
+      const bx = Math.floor(rnd(b) * 32), bw = 4 + Math.floor(rnd(b + 9) * 9), bh = 8 + Math.floor(rnd(b + 19) * 16), tone = 40 + Math.floor(rnd(b + 29) * 120);
+      for (let y = GH - bh; y < GH; y++) for (let x = bx; x < Math.min(GW, bx + bw); x++) g[y * GW + x] = tone;
+    }
+    for (let i = 0; i < g.length; i++) g[i] = Math.max(0, Math.min(255, g[i] + (Math.random() * 16 - 8)));
+    return g;
+  }
+  function paint(cv, g){
+    const c = cv.getContext('2d'), s = cv.width / GW;
+    for (let i = 0; i < g.length; i++) { const v = g[i]; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect((i % GW) * s, Math.floor(i / GW) * s, s, s); }
+  }
+  function fdStep(){
+    tick++; if (tick % 5 === 0) sceneId++;
+    const cur = sceneGrid(sceneId);
+    if (prevGrid) {
+      let changed = 0; for (let i = 0; i < cur.length; i++) if (Math.abs(cur[i] - prevGrid[i]) > 25) changed++;
+      const pct = Math.round(changed * 100 / cur.length);
+      pctEl.textContent = pct + '%'; fill.style.width = Math.min(100, pct) + '%'; fill.classList.toggle('hot', pct > 30);
+      if (pct > 30) {
+        const t = document.createElement('canvas'); t.width = 80; t.height = 60; paint(t, cur);
+        strip.prepend(t); while (strip.children.length > 5) strip.lastChild.remove();
+      }
+      paint(fdPrev, prevGrid);
+    }
+    paint(fdCur, cur); prevGrid = cur;
+  }
+  fdStep(); fdStep(); if (!reduce) setInterval(fdStep, 900);
+
+  // Build checklists: progress bars, per-viewer ticks, copy buttons.
+  const store = { get(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } },
+                  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+  document.querySelectorAll('.build').forEach(card => {
+    const boxes = [...card.querySelectorAll('.todo input')], bar = card.querySelector('.prog i'), key = 'jalan:' + card.dataset.id;
+    const saved = store.get(key) || [];
+    boxes.forEach((b, i) => { b.id = card.dataset.id + '-' + i; b.checked = !!saved[i]; });
+    const update = () => { const n = boxes.filter(b => b.checked).length; bar.style.width = (n / boxes.length * 100) + '%'; card.classList.toggle('done', n === boxes.length); store.set(key, boxes.map(b => b.checked)); };
+    boxes.forEach(b => b.addEventListener('change', update)); update();
+  });
+  document.querySelectorAll('.copy').forEach(btn => btn.addEventListener('click', () => {
+    const code = btn.parentElement.querySelector('code');
+    const done = () => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1400); };
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = 'Selected'; setTimeout(() => btn.textContent = 'Copy', 1400); };
+    try { navigator.clipboard.writeText(code.textContent).then(done, fallback); } catch { fallback(); }
+  }));
+
+  // Kopi Kaki scripted demo.
+  const kchat = document.getElementById('kchat'), knotes = document.getElementById('knotes');
+  const kring = document.getElementById('kring'), kclock = document.getElementById('kclock');
+  let ktimers = [];
+  const kadd = (cls, html) => { const m = document.createElement('div'); m.className = 'msg ' + cls; m.innerHTML = html; kchat.appendChild(m); while (kchat.children.length > 6) kchat.firstChild.remove(); };
+  const knote = (cls, time, html) => { const n = document.createElement('div'); n.className = 'note-card ' + cls; n.innerHTML = `<small>${time}</small>` + html; knotes.prepend(n); while (knotes.children.length > 4) knotes.lastChild.remove(); };
+  const ring = (s) => { kring.className = 'ring ' + (s || ''); };
+  const kscript = [
+    [400,  () => { kadd('sys', 'Scheduled check-in · 08:30'); ring('talk'); }],
+    [900,  () => { kadd('ai', 'Morning Ma! Ate breakfast already or not?'); }],
+    [2200, () => { ring('listen'); kadd('me', 'Ate already lah, kaya toast. Knee a bit pain today.'); }],
+    [2300, () => { ring('talk'); kadd('ai', 'Aiyo, take it easy. Hold up your pain medicine and I\'ll check the label.'); }],
+    [2600, () => { ring('listen'); kadd('sys', 'camera · label read · paracetamol 500 mg'); }],
+    [1400, () => { ring('talk'); kadd('ai', 'Yes, that\'s the one on your list. Two tablets after food, like the doctor said.'); }],
+    [2000, () => { ring(''); knote('', '08:34 · daily summary', 'Mum ate breakfast. Mentioned knee pain. Took her paracetamol.'); }],
+    [2600, () => { kclock.textContent = '14:10'; ring('alarm'); kadd('sys', 'on-chip · loud thud, then 10 s of silence'); }],
+    [1300, () => { kadd('ai', 'Ma? Are you okay? Say something if you can hear me.'); }],
+    [2200, () => { knote('urgent', '14:10 · urgent', 'Loud thud in the kitchen and no reply.<br><span class="callbtn">Call Mum</span>'); }],
+    [2000, () => { ring('listen'); kadd('me', 'I\'m okay, I dropped the pot only.'); }],
+    [1500, () => { ring('talk'); kadd('ai', 'Okay, good. I\'ll tell Mei you\'re fine.'); knote('ok', '14:11 · resolved', 'Mum replied. She dropped a pot and is fine.'); }],
+    [2600, () => { ring(''); }],
+    [3500, () => krun()],
+  ];
+  function krun(){
+    ktimers.forEach(clearTimeout); ktimers = [];
+    kchat.innerHTML = ''; knotes.innerHTML = ''; kclock.textContent = '08:30'; ring('');
+    let t = 0; kscript.forEach(([d, fn]) => { t += d; ktimers.push(setTimeout(fn, t)); });
+  }
+  document.getElementById('kreplay').addEventListener('click', krun);
+  krun();
+})();
+</script>

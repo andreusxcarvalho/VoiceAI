@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4e9">
+  <title>Jalan · Singapore travel companion</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <h1>Jalan<span>.</span></h1>
+      <p>A hands-free guide that sees Singapore with you, for every traveller, including low-vision and elderly visitors.</p>
+    </header>
+
+    <div class="guide">
+      <section class="camera-panel" aria-label="Camera and voice controls">
+        <fieldset class="source">
+          <legend class="visually-hidden">Camera source</legend>
+          <label><input type="radio" name="camera" value="phone" checked><span>Phone camera</span></label>
+          <label><input type="radio" name="camera" value="xiao"><span>XIAO camera</span></label>
+        </fieldset>
+
+        <div class="viewfinder">
+          <video id="phone-camera" aria-label="Phone camera preview" autoplay muted playsinline hidden></video>
+          <img id="xiao-camera" alt="Latest view from the XIAO camera" hidden>
+          <p id="camera-message">Start Jalan to turn on your camera.</p>
+        </div>
+
+        <div class="controls">
+          <button id="call" type="button">Start</button>
+          <button id="look" type="button" disabled>Look</button>
+        </div>
+        <p class="status" id="status" data-state="idle" role="status">Ready</p>
+        <audio id="speaker" autoplay></audio>
+      </section>
+
+      <section class="transcript-panel" aria-labelledby="transcript-title">
+        <h2 id="transcript-title">Conversation</h2>
+        <p id="transcript-empty">Ask what you're looking at, or ask Jalan to read a sign aloud.</p>
+        <ol id="transcript" role="log" aria-label="Live transcript"></ol>
+      </section>
+    </div>
+
+    <section class="scrapbook" aria-labelledby="scrapbook-title">
+      <h2 id="scrapbook-title">Scrapbook</h2>
+      <p id="scrapbook-empty">Ask Jalan to save a memory to keep a photo here.</p>
+      <ul id="memories" aria-label="Saved memories"></ul>
+    </section>
+  </main>
+</body>
+</html>
