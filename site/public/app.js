@@ -57,7 +57,8 @@ const MAX_MEMORIES = 20;
 const MAX_SESSIONS = 30;
 const JPEG_PREFIX = "data:image/jpeg;base64,";
 const LIBRARY_JPEG_LENGTH = JPEG_PREFIX.length + Math.floor(1_000_000 / 3) * 4;
-const GREETING = 'Say only one short greeting asking what the user would like to show you. In English, say "What would you like to show me?"';
+const VOICE_GREETING = 'Say one short greeting. In English, say "Hi! What would you like to talk about?"';
+const CAMERA_GREETING = 'Say only one short greeting asking what the user would like to show you. In English, say "What would you like to show me?"';
 
 const callButton = document.querySelector("#call");
 const stopVoiceButton = document.querySelector("#stop-voice");
@@ -68,10 +69,22 @@ const chat = document.querySelector("#chat");
 const library = document.querySelector("#library");
 const suggestions = document.querySelector("#suggestions");
 const status = document.querySelector("#status");
+const voiceStatus = document.querySelector("#voice-status");
 const video = document.querySelector("#phone-camera");
 const image = document.querySelector("#xiao-camera");
 const demoCamera = document.querySelector("#demo-camera");
 const demo = new URLSearchParams(location.search).get("demo") === "1";
+const cameraScreen = document.querySelector("#camera-screen");
+const cameraToggle = document.querySelector("#camera-toggle");
+const voiceCamera = document.querySelector("#voice-camera");
+const pastChat = document.querySelector("#past-chat");
+const pastChatMenu = document.querySelector("#past-chat-menu");
+const pastChatTitle = document.querySelector("#past-chat-title");
+const pastChatDate = document.querySelector("#past-chat-date");
+const pastChatTurns = document.querySelector("#past-chat-turns");
+const pastChatEmpty = document.querySelector("#past-chat-empty");
+const backToCamera = document.querySelector("#back-to-camera");
+const pastChatDelete = document.querySelector("#past-chat-delete");
 const cameraStart = document.querySelector("#camera-start");
 const cameraMessage = document.querySelector("#camera-message");
 const cameraInputs = document.querySelectorAll('input[name="camera"]');
@@ -120,7 +133,7 @@ const hasSoundPicker = typeof speaker.setSinkId === "function" && Boolean(naviga
 
 let currentCall = null;
 let camera = null;
-let phonePreviewRequested = false;
+let cameraRequested = false;
 let cameraAccessGranted = false;
 let cameraDeviceId = "";
 let preferredFacing = "";
@@ -212,6 +225,8 @@ document.addEventListener("keydown", (event) => {
 function setStatus(message, state = "live") {
   status.textContent = message;
   status.dataset.state = state;
+  voiceStatus.textContent = state === "idle" ? "Tap the mic to talk" : message === "Listening" ? "Listening…" : message;
+  cameraScreen.dataset.voiceState = currentCall?.playing ? "speaking" : currentCall?.hearingSpeech ? "listening" : "idle";
 }
 
 function playSpeaker(call) {
@@ -257,9 +272,15 @@ async function selectSoundOutput(deviceId) {
 
 function showCameraMessage(message, canStart = false) {
   cameraMessage.textContent = message;
-  cameraStart.hidden = !message;
+  const enabled = demo || cameraRequested;
+  cameraScreen.classList.toggle("voice-mode", !enabled);
+  cameraToggle.setAttribute("aria-pressed", String(enabled));
+  cameraToggle.setAttribute("aria-label", enabled ? "Turn off camera" : "Turn on camera");
+  cameraToggle.title = cameraToggle.getAttribute("aria-label");
+  cameraToggle.disabled = demo;
+  cameraStart.hidden = !enabled || !message;
   cameraStart.disabled = !canStart;
-  viewfinder.classList.toggle("has-preview", !message);
+  viewfinder.classList.toggle("has-preview", enabled && !message);
   flipCamera.hidden = !demo && camera?.source !== "phone";
   flipCamera.disabled = demo || Boolean(message) || (!mobileCamera && cameraDevice.options.length < 3);
 }
@@ -313,8 +334,8 @@ async function refreshCameraDevices() {
 
 async function updateCamera(retry = false) {
   if (demo) return;
-  const source = document.querySelector('input[name="camera"]:checked').value;
-  const usePhone = source === "phone" && phonePreviewRequested;
+  const source = cameraRequested ? document.querySelector('input[name="camera"]:checked').value : null;
+  const usePhone = source === "phone";
   const deviceId = usePhone ? cameraDeviceId : "";
   const facing = mobileCamera && !deviceId ? preferredFacing : "";
   if (camera?.source === source && camera.usePhone === usePhone && camera.deviceId === deviceId &&
@@ -336,12 +357,12 @@ async function updateCamera(retry = false) {
     return;
   }
   if (!usePhone) {
-    showCameraMessage("Tap to turn on camera", true);
+    sentFrame.hidden = true;
+    showCameraMessage("");
     return;
   }
 
   showCameraMessage("Opening your camera…");
-  preview.pending = true;
   try {
     const stream = await openDeviceCamera(preview);
     if (!stream) return;
@@ -376,8 +397,6 @@ async function updateCamera(retry = false) {
     preview.failed = true;
     const blocked = error.name === "NotAllowedError" || error.name === "SecurityError";
     showCameraMessage(blocked ? "Camera blocked. Allow it in your browser settings." : "Camera unavailable. Tap to retry.", true);
-  } finally {
-    preview.pending = false;
   }
 }
 
@@ -504,6 +523,17 @@ function showPendingCaptions() {
   }
 }
 
+function transcriptRow(role) {
+  const row = document.createElement("li");
+  row.dataset.role = role;
+  const name = document.createElement("strong");
+  name.className = "speaker-label";
+  name.textContent = role === "user" ? "You" : BRAND;
+  const line = document.createElement("p");
+  row.append(name, line);
+  return { row, line };
+}
+
 function addTranscript(call, role, id, text, append = false) {
   let line = call.lines.get(id);
   if (typeof text !== "string" || !text.trim()) {
@@ -513,13 +543,9 @@ function addTranscript(call, role, id, text, append = false) {
   const followTranscript = chatSheet.open &&
     chatSheetScroll.scrollHeight - chatSheetScroll.scrollTop - chatSheetScroll.clientHeight < 24;
   if (!line) {
-    const row = document.createElement("li");
-    row.dataset.role = role;
-    const name = document.createElement("strong");
-    name.className = "speaker-label";
-    name.textContent = role === "user" ? "You" : BRAND;
-    line = document.createElement("p");
-    row.append(name, line);
+    const message = transcriptRow(role);
+    const { row } = message;
+    line = message.line;
     transcript.append(row);
     call.lines.set(id, line);
     pendingCaptions.push(row);
@@ -555,21 +581,23 @@ function dispatchPrompts(call) {
   }
   const now = performance.now();
   const throttleDelay = call.frameTime + FRAME_INTERVAL_MS - now;
-  if (throttleDelay > 0) {
+  if (prompt.requireFrame && throttleDelay > 0) {
     retryPrompt(call, throttleDelay);
     return;
   }
-  prompt.expiresAt ??= now + 8_000;
+  if (prompt.requireFrame) prompt.expiresAt ??= now + 8_000;
   let imageUrl;
   try {
     imageUrl = captureForChannel(call);
   } catch (error) {
-    call.prompts.shift();
-    setStatus("Could not capture an image. " + error.message, "error");
-    if (call.prompts.length) retryPrompt(call, 0);
-    return;
+    if (prompt.requireFrame) {
+      call.prompts.shift();
+      setStatus("Could not capture an image. " + error.message, "error");
+      if (call.prompts.length) retryPrompt(call, 0);
+      return;
+    }
   }
-  if (!imageUrl && !camera?.failed && (camera?.pending || now < prompt.expiresAt)) {
+  if (prompt.requireFrame && cameraRequested && !imageUrl && !camera?.failed && now < prompt.expiresAt) {
     setStatus("Waiting for the camera…");
     retryPrompt(call, 120);
     return;
@@ -589,7 +617,7 @@ function dispatchPrompts(call) {
     addTranscript(call, "user", Symbol("prompt"), prompt.text);
     recordTurn(call.history, "user", prompt.text);
   }
-  requestResponse(call, prompt.greeting ? { instructions: GREETING } : undefined);
+  requestResponse(call, prompt.greeting ? { instructions: imageUrl ? CAMERA_GREETING : VOICE_GREETING } : undefined);
 }
 
 function requestResponse(call, response) {
@@ -830,7 +858,8 @@ function stopCall(message = "Stopped", state = "idle") {
   audioUnlock.hidden = true;
   status.dataset.speaking = "false";
   setCallActive(false);
-  renderHistory();
+  if (!call.history.turns.length) deleteSession(call.history);
+  else renderHistory();
   setStatus(message, state);
 }
 
@@ -848,9 +877,7 @@ function setCallActive(active) {
 }
 
 async function startCall(initialPrompt) {
-  phonePreviewRequested = true;
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-    void updateCamera(true);
     setStatus("Open Sidekick over HTTPS in a browser with microphone access.", "error");
     return;
   }
@@ -876,6 +903,8 @@ async function startCall(initialPrompt) {
     history: newSession(),
   };
   currentCall = call;
+  sessions.unshift(call.history);
+  renderHistory();
   setCallActive(true);
   setStatus("Connecting…", "connecting");
   playSpeaker(call);
@@ -884,7 +913,6 @@ async function startCall(initialPrompt) {
     const micRequest = navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
-    void updateCamera(true);
     const mic = await micRequest;
     if (currentCall !== call) {
       stopTracks(mic);
@@ -1032,17 +1060,24 @@ lookButton.addEventListener("click", () => {
     showSentFrame(demoCamera.src, { duration: 0 });
     return;
   }
+  startCamera();
   queuePrompt({ requireFrame: true });
 });
 audioUnlock.addEventListener("click", () => {
   if (currentCall) playSpeaker(currentCall);
 });
 soundPicker.addEventListener("change", () => void selectSoundOutput(soundPicker.value));
-cameraStart.addEventListener("click", () => {
-  phonePreviewRequested = true;
+function startCamera() {
+  cameraRequested = true;
+  void updateCamera(true);
+}
+cameraStart.addEventListener("click", startCamera);
+voiceCamera.addEventListener("click", startCamera);
+cameraToggle.addEventListener("click", () => {
+  cameraRequested = !cameraRequested;
   void updateCamera(true);
 });
-cameraInputs.forEach((input) => input.addEventListener("change", () => updateCamera()));
+cameraInputs.forEach((input) => input.addEventListener("change", startCamera));
 cameraDevice.addEventListener("change", () => {
   rememberCamera(cameraDevice.value);
   void updateCamera();
@@ -1078,16 +1113,16 @@ window.addEventListener("pageshow", () => updateCamera());
 function loadHistory() {
   try {
     const stored = JSON.parse(localStorage.getItem(HISTORY_KEY));
-    return Array.isArray(stored) ? stored : [];
+    return Array.isArray(stored) ? stored.filter((item) => typeof item?.id === "string" && Number.isFinite(Date.parse(new Date(item.startedAt))) && Array.isArray(item.turns)) : [];
   } catch {
     return [];
   }
 }
 
 function saveHistory() {
-  sessions = sessions.filter((session) => session.turns.length).slice(0, MAX_SESSIONS);
+  sessions = sessions.slice(0, MAX_SESSIONS);
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions.filter((session) => session !== currentCall?.history || session.turns.length)));
   } catch (error) {
     console.warn("Could not save history.", error);
   }
@@ -1096,7 +1131,6 @@ function saveHistory() {
 
 function newSession() {
   const session = { id: String(Date.now()), startedAt: Date.now(), title: "", turns: [] };
-  sessions.unshift(session);
   return session;
 }
 
@@ -1107,47 +1141,101 @@ function recordTurn(session, role, text) {
   saveHistory();
 }
 
+function sessionHash(session) {
+  return "#chat/" + encodeURIComponent(session.id);
+}
+
+function selectedSession() {
+  return sessions.find((session) => session !== currentCall?.history && sessionHash(session) === location.hash);
+}
+
+function sessionDate(session) {
+  return new Date(session.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
+
+function showCameraView() {
+  if (selectedSession()) history.back();
+  else if (location.hash === "#library" || location.hash.startsWith("#chat/")) location.hash = "chat";
+}
+
+function deleteSession(session) {
+  if (selectedSession() === session) {
+    history.replaceState(null, "", "#chat");
+  }
+  sessions = sessions.filter((item) => item !== session);
+  saveHistory();
+  if (!pastChat.hidden && !selectedSession()) syncHistoryView();
+}
+
+function syncHistoryView() {
+  const session = selectedSession();
+  const wasOpen = !pastChat.hidden;
+  pastChat.hidden = !session;
+  cameraScreen.inert = Boolean(session);
+  if (session) {
+    if (chatSheet.open) chatSheet.close();
+    pastChatTitle.textContent = session.title || "Conversation";
+    pastChatDate.textContent = sessionDate(session);
+    pastChatDate.dateTime = new Date(session.startedAt).toISOString();
+    pastChatEmpty.hidden = session.turns.length > 0;
+    pastChatTurns.replaceChildren(...session.turns.map(({ role, text }) => {
+      const { row, line } = transcriptRow(role);
+      line.textContent = text;
+      return row;
+    }));
+    pastChatTurns.parentElement.scrollTop = 0;
+    pastChatTitle.focus({ preventScroll: true });
+  } else if (wasOpen && !chat.hidden) {
+    (desktop.matches ? callButton : openSidebar).focus();
+  }
+  renderHistory();
+}
+
 function renderHistory() {
-  const items = sessions.filter((session) => session.turns.length);
-  const expanded = new Set(Array.from(historyList.querySelectorAll("details[open]"), (entry) => entry.dataset.session));
-  historyEmpty.hidden = items.length > 0;
-  historyList.replaceChildren(...items.map((session) => {
+  const selected = selectedSession();
+  historyEmpty.hidden = sessions.length > 0;
+  historyList.replaceChildren(...sessions.map((session) => {
     const row = document.createElement("li");
     row.className = "history-entry";
-    const entry = document.createElement("details");
-    entry.dataset.session = session.id;
-    entry.open = expanded.has(session.id);
-    const summary = document.createElement("summary");
+    const entry = document.createElement("button");
+    entry.type = "button";
+    entry.className = "history-select";
+    const isLive = currentCall?.history === session;
+    if (selected === session || (isLive && !selected && location.hash !== "#library")) {
+      entry.setAttribute("aria-current", "page");
+    }
+    const label = document.createElement("span");
+    label.className = "history-label";
     const title = document.createElement("strong");
     title.textContent = session.title || "Conversation";
-    summary.append(title);
-    if (currentCall?.history === session) {
+    label.append(title);
+    if (isLive) {
       const live = document.createElement("span");
       live.className = "history-live";
       live.textContent = "Live";
-      summary.append(live);
+      label.append(live);
     }
     const meta = document.createElement("small");
     meta.className = "history-meta";
-    meta.textContent = new Date(session.startedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + " · " + session.turns.length + " turns";
-    summary.append(meta);
-    const turns = document.createElement("ol");
-    turns.className = "history-turns";
-    turns.append(...session.turns.map((turn) => {
-      const line = document.createElement("li");
-      line.textContent = (turn.role === "user" ? "You: " : BRAND + ": ") + turn.text;
-      return line;
-    }));
-    entry.append(summary, turns);
+    meta.textContent = sessionDate(session);
+    entry.append(label, meta);
+    entry.addEventListener("click", () => {
+      setSidebar(false);
+      if (isLive) showCameraView();
+      else if (selectedSession()) {
+        history.replaceState(history.state, "", sessionHash(session));
+        syncHistoryView();
+      } else {
+        if (location.hash === "#library") history.pushState(null, "", "#chat");
+        location.hash = sessionHash(session);
+      }
+    });
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "icon history-delete";
-    remove.setAttribute("aria-label", "Delete conversation");
+    remove.setAttribute("aria-label", "Delete " + title.textContent);
     remove.textContent = "×";
-    remove.addEventListener("click", () => {
-      sessions = sessions.filter((item) => item !== session);
-      saveHistory();
-    });
+    remove.addEventListener("click", () => deleteSession(session));
     row.append(entry, remove);
     return row;
   }));
@@ -1161,13 +1249,20 @@ function setSidebar(open) {
   chat.inert = library.inert = open;
   openSidebar.setAttribute("aria-expanded", String(open));
   libraryMenu.setAttribute("aria-expanded", String(open));
+  pastChatMenu.setAttribute("aria-expanded", String(open));
   if (open) requestAnimationFrame(() => {
     if (sidebar.classList.contains("is-open")) closeSidebar.focus();
   });
-  else if (wasOpen && !desktop.matches) (chat.hidden ? libraryMenu : openSidebar).focus();
+  else if (wasOpen && !desktop.matches) (chat.hidden ? libraryMenu : pastChat.hidden ? openSidebar : pastChatMenu).focus();
 }
 
 openSidebar.addEventListener("click", () => setSidebar(true));
+pastChatMenu.addEventListener("click", () => setSidebar(true));
+backToCamera.addEventListener("click", showCameraView);
+pastChatDelete.addEventListener("click", () => {
+  const session = selectedSession();
+  if (session) deleteSession(session);
+});
 closeSidebar.addEventListener("click", () => setSidebar(false));
 backdrop.addEventListener("click", () => setSidebar(false));
 desktop.addEventListener("change", ({ matches }) => {
@@ -1177,7 +1272,7 @@ sidebar.addEventListener("keydown", (event) => {
   if (event.key === "Escape") setSidebar(false);
 });
 newChat.addEventListener("click", () => {
-  if (location.hash === "#library") location.hash = "chat";
+  showCameraView();
   stopCall();
   clearTranscript();
   setStatus(demo ? "Demo preview" : "Ready", demo ? "live" : "idle");
@@ -1191,8 +1286,13 @@ fullChat.addEventListener("click", () => {
 chatSheet.addEventListener("close", () => {
   transcriptPanel.append(transcript);
 });
+document.querySelector("#just-chat").addEventListener("click", () => queuePrompt({ greeting: true }));
 suggestions.querySelectorAll("button[data-prompt]").forEach((button) => {
-  button.addEventListener("click", () => queuePrompt({ text: button.dataset.prompt }));
+  button.addEventListener("click", () => {
+    if (demo) return;
+    startCamera();
+    queuePrompt({ text: button.dataset.prompt, requireFrame: true });
+  });
 });
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -1204,10 +1304,20 @@ composer.addEventListener("submit", (event) => {
 
 setupLibrary({ chat, setSidebar });
 
+if (selectedSession() && !history.state?.sidekickConversation) {
+  const destination = location.hash;
+  history.replaceState(null, "", "#chat");
+  history.pushState({ sidekickConversation: true }, "", destination);
+}
+window.addEventListener("hashchange", () => {
+  if (selectedSession()) history.replaceState({ sidekickConversation: true }, "");
+  syncHistoryView();
+});
+syncHistoryView();
+
 void updateCamera();
 void refreshSoundOutputs();
 renderMemories();
-renderHistory();
 
 if (demo) {
   demoCamera.src = "demo-viewfinder.jpg";

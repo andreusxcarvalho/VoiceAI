@@ -75,93 +75,120 @@
     </aside>
 
     <main class="chat" id="chat">
-      <div class="viewfinder" id="viewfinder">
-        <video id="phone-camera" autoplay muted playsinline hidden></video>
-        <img id="xiao-camera" alt="" hidden>
-        <img id="demo-camera" alt="" hidden>
-        <div class="viewfinder-scrim" aria-hidden="true"></div>
-        <div class="shutter-flash" id="shutter-flash" aria-hidden="true"></div>
-        <button class="camera-start" id="camera-start" type="button">
-          <span class="camera-glyph" aria-hidden="true"></span>
-          <span id="camera-message" aria-live="polite">Tap to turn on camera</span>
-        </button>
-      </div>
-      <button class="audio-unlock" id="audio-unlock" type="button" hidden>Tap to hear Sidekick</button>
-
-      <header class="chat-header">
-        <div class="chat-brand">
-          <button class="icon open-sidebar" id="open-sidebar" type="button" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span></button>
-          <h1 class="wordmark" id="chat-wordmark">Sidekick</h1>
-        </div>
-        <div class="camera-controls">
-          <fieldset class="source">
-            <legend class="visually-hidden">Camera source</legend>
-            <label><input type="radio" name="camera" value="phone" checked><span>This device</span></label>
-            <label><input type="radio" name="camera" value="xiao"><span>XIAO</span></label>
-          </fieldset>
-          <button class="icon flip-camera" id="flip-camera" type="button" title="Flip camera" aria-label="Flip camera">⇄</button>
-          <select class="camera-device" id="camera-device" aria-label="Select a camera on this device" hidden>
-            <option value="">Default camera</option>
-          </select>
-        </div>
-        <p class="status" id="status" data-state="idle" role="status">Ready</p>
-        <figure class="sent-frame" id="sent-frame" hidden>
-          <img id="sent-frame-image" alt="">
-          <figcaption id="sent-frame-label" role="status">Frame sent</figcaption>
-        </figure>
-      </header>
-
-      <div class="stage">
-        <section class="transcript-panel" id="transcript-panel" aria-label="Conversation" hidden>
-          <button class="full-chat" id="full-chat" type="button" aria-haspopup="dialog">See full chat</button>
-          <ol id="transcript" role="log" aria-label="Live transcript"></ol>
-        </section>
-
-        <div class="compose">
-          <button class="look" id="look" type="button" title="Look at the camera view" aria-label="Look at the camera view">
-            <span class="look-disc" aria-hidden="true"><span class="camera-glyph"></span></span>
-            <span>Look</span>
+      <div class="camera-screen voice-mode" id="camera-screen">
+        <div class="viewfinder" id="viewfinder">
+          <video id="phone-camera" autoplay muted playsinline hidden></video>
+          <img id="xiao-camera" alt="" hidden>
+          <img id="demo-camera" alt="" hidden>
+          <div class="viewfinder-scrim" aria-hidden="true"></div>
+          <div class="shutter-flash" id="shutter-flash" aria-hidden="true"></div>
+          <button class="camera-start" id="camera-start" type="button">
+            <span class="camera-glyph" aria-hidden="true"></span>
+            <span id="camera-message" aria-live="polite">Turn on camera</span>
           </button>
-          <form class="composer" id="composer">
-            <input id="message" name="message" type="text" aria-label="Message" autocomplete="off" maxlength="4000">
-            <div class="voice-control" id="voice-control">
-              <button class="voice-pill" id="voice-pill" type="button" aria-haspopup="dialog" aria-controls="voice-menu" aria-expanded="false">
-                <span class="voice-wave" aria-hidden="true"></span><span id="voice-name">Marin</span><span class="voice-tier" id="voice-tier">· Fast</span>
-              </button>
-              <div class="voice-backdrop" aria-hidden="true" hidden></div>
-              <div class="voice-menu" id="voice-menu" role="dialog" aria-label="Voice settings" tabindex="-1" hidden>
-                <input id="voice-search" type="search" aria-label="Search voices" placeholder="Search voices…" autocomplete="off">
-                <div class="voice-columns">
-                  <div class="voice-options" id="voice-options" aria-label="Voice"></div>
-                  <div class="language-options">
-                    <h2>Language</h2>
-                    <div id="language-options" role="group" aria-label="Language"></div>
-                  </div>
-                </div>
-                <p class="voice-hint" id="voice-hint" hidden>Applies next time you start</p>
-                <div class="voice-settings">
-                  <div class="voice-tiers" id="tier-options" role="group" aria-label="Model tier"></div>
-                  <div class="pace-settings">
-                    <span id="pace-label">Pace</span>
-                    <div class="voice-tiers" id="pace-options" role="group" aria-labelledby="pace-label"></div>
-                  </div>
-                </div>
-                <div class="voice-tiers" id="talk-options" role="group" aria-label="Microphone mode"></div>
-                <label class="interrupt-setting"><input id="allow-interrupt" type="checkbox"> Let me interrupt (use earphones)</label>
-              </div>
+        </div>
+        <button class="audio-unlock" id="audio-unlock" type="button" hidden>Tap to hear Sidekick</button>
+
+        <header class="chat-header">
+          <div class="chat-brand">
+            <button class="icon open-sidebar" id="open-sidebar" type="button" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span></button>
+            <h1 class="wordmark" id="chat-wordmark">Sidekick</h1>
+          </div>
+          <div class="camera-controls">
+            <button class="voice-camera" id="voice-camera" type="button"><span class="camera-glyph" aria-hidden="true"></span> Turn on camera</button>
+            <fieldset class="source">
+              <legend class="visually-hidden">Camera source</legend>
+              <label><input type="radio" name="camera" value="phone" checked><span>This device</span></label>
+              <label><input type="radio" name="camera" value="xiao"><span>XIAO</span></label>
+            </fieldset>
+            <button class="icon flip-camera" id="flip-camera" type="button" title="Flip camera" aria-label="Flip camera">⇄</button>
+            <button class="icon camera-toggle" id="camera-toggle" type="button" aria-label="Turn on camera" title="Turn on camera"><span class="camera-glyph" aria-hidden="true"></span></button>
+            <select class="camera-device" id="camera-device" aria-label="Select a camera on this device" hidden>
+              <option value="">Default camera</option>
+            </select>
+          </div>
+          <p class="status" id="status" data-state="idle" role="status">Ready</p>
+          <figure class="sent-frame" id="sent-frame" hidden>
+            <img id="sent-frame-image" alt="">
+            <figcaption id="sent-frame-label" role="status">Frame sent</figcaption>
+          </figure>
+        </header>
+
+        <div class="stage">
+          <div class="voice-content">
+            <div class="voice-visual">
+              <div class="voice-orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              <p id="voice-status" role="status">Tap the mic to talk</p>
             </div>
-            <button class="icon mic" id="call" type="button" aria-label="Start voice" title="Start voice" aria-pressed="false"><span class="mic-icon" aria-hidden="true"></span></button>
-            <button class="icon" id="stop-voice" type="button" aria-label="Stop voice" title="Stop voice" hidden>■</button>
-            <button class="icon send" type="submit" title="Send message" aria-label="Send message">↑</button>
-          </form>
-          <p class="sharing-note">Camera images sent in this chat appear in the <a href="#library">public Library</a>.</p>
-          <div class="suggestions" id="suggestions" aria-label="Suggestions">
-            <button type="button" data-prompt="What am I looking at? Tell me its story."><span aria-hidden="true">🏛</span> A landmark</button>
-            <button type="button" data-prompt="Read this aloud and translate it for me."><span aria-hidden="true">▤</span> A menu or sign</button>
-            <button type="button" data-prompt="Check the weather here and suggest where to go next."><span aria-hidden="true">↗</span> Plan my next stop</button>
+            <section class="transcript-panel" id="transcript-panel" aria-label="Conversation" hidden>
+              <button class="full-chat" id="full-chat" type="button" aria-haspopup="dialog">See full chat</button>
+              <ol id="transcript" role="log" aria-label="Live transcript"></ol>
+            </section>
+          </div>
+
+          <div class="compose">
+            <button class="look" id="look" type="button" title="Look at the camera view" aria-label="Look at the camera view">
+              <span class="look-disc" aria-hidden="true"><span class="camera-glyph"></span></span>
+              <span>Look</span>
+            </button>
+            <div class="suggestions" id="suggestions" aria-label="Suggestions">
+              <button type="button" id="just-chat">Just chat</button>
+              <button type="button" data-prompt="What am I looking at? Tell me its story."><span aria-hidden="true">🏛</span> A landmark</button>
+              <button type="button" data-prompt="Read this aloud and translate it for me."><span aria-hidden="true">▤</span> A menu or sign</button>
+              <button type="button" data-prompt="Check the weather here and suggest where to go next."><span aria-hidden="true">↗</span> Plan my next stop</button>
+            </div>
+            <form class="composer" id="composer">
+              <input id="message" name="message" type="text" aria-label="Message" autocomplete="off" maxlength="4000">
+              <div class="voice-control" id="voice-control">
+                <button class="voice-pill" id="voice-pill" type="button" aria-haspopup="dialog" aria-controls="voice-menu" aria-expanded="false">
+                  <span class="voice-wave" aria-hidden="true"></span><span id="voice-name">Marin</span><span class="voice-tier" id="voice-tier">· Fast</span>
+                </button>
+                <div class="voice-backdrop" aria-hidden="true" hidden></div>
+                <div class="voice-menu" id="voice-menu" role="dialog" aria-label="Voice settings" tabindex="-1" hidden>
+                  <input id="voice-search" type="search" aria-label="Search voices" placeholder="Search voices…" autocomplete="off">
+                  <div class="voice-columns">
+                    <div class="voice-options" id="voice-options" aria-label="Voice"></div>
+                    <div class="language-options">
+                      <h2>Language</h2>
+                      <div id="language-options" role="group" aria-label="Language"></div>
+                    </div>
+                  </div>
+                  <p class="voice-hint" id="voice-hint" hidden>Applies next time you start</p>
+                  <div class="voice-settings">
+                    <div class="voice-tiers" id="tier-options" role="group" aria-label="Model tier"></div>
+                    <div class="pace-settings">
+                      <span id="pace-label">Pace</span>
+                      <div class="voice-tiers" id="pace-options" role="group" aria-labelledby="pace-label"></div>
+                    </div>
+                  </div>
+                  <div class="voice-tiers" id="talk-options" role="group" aria-label="Microphone mode"></div>
+                  <label class="interrupt-setting"><input id="allow-interrupt" type="checkbox"> Let me interrupt (use earphones)</label>
+                </div>
+              </div>
+              <button class="icon mic" id="call" type="button" aria-label="Start voice" title="Start voice" aria-pressed="false"><span class="mic-icon" aria-hidden="true"></span></button>
+              <button class="icon" id="stop-voice" type="button" aria-label="Stop voice" title="Stop voice" hidden>■</button>
+              <button class="icon send" type="submit" title="Send message" aria-label="Send message">↑</button>
+            </form>
+
+            <p class="sharing-note">Camera images sent in this chat appear in the <a href="#library">public Library</a>.</p>
           </div>
         </div>
       </div>
+      <section class="past-chat" id="past-chat" aria-labelledby="past-chat-title" hidden>
+        <header class="past-chat-header">
+          <div class="past-chat-actions">
+            <button class="icon open-sidebar" id="past-chat-menu" type="button" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span></button>
+            <button id="back-to-camera" type="button">← Back to camera</button>
+            <button id="past-chat-delete" type="button">Delete</button>
+          </div>
+          <h1 id="past-chat-title" tabindex="-1"></h1>
+          <time id="past-chat-date"></time>
+        </header>
+        <div class="chat-sheet-scroll past-chat-scroll">
+          <p id="past-chat-empty" hidden>No messages in this conversation.</p>
+          <ol class="past-chat-turns" id="past-chat-turns" aria-label="Messages"></ol>
+        </div>
+      </section>
       <audio id="speaker" preload="auto" src="silence.wav"></audio>
     </main>
     <main class="library" id="library" aria-labelledby="library-title" hidden>
