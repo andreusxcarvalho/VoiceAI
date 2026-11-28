@@ -5,55 +5,47 @@ Sidekick sees what you see. It's a hands-free personal assistant that's always b
 Built for the AI Voice Hackathon, Singapore, 28 Nov 2026 (OpenAI track and Best Real World Impact).
 
 - Live Site: https://sidekick.garfield007.chatgpt.site
-- Voice: OpenAI Realtime (`gpt-realtime-2.1-mini` by default, set with `OPENAI_REALTIME_MODEL`) over WebRTC
+- Voice: OpenAI Realtime (`gpt-realtime-2.1` by default, set with `OPENAI_REALTIME_MODEL`) over WebRTC
 - Vision: camera stills sent as `input_image` in the same voice session
 - Tools: `get_weather` (NEA two-hour forecast, data.gov.sg) and `save_memory` (scrapbook)
 
 ## What it does today
 
-**Talk and look**
-- Live voice conversation with OpenAI Realtime over WebRTC. It's hands-free: the server detects when you start and stop talking, and you can interrupt Sidekick mid-answer.
-- The voice is `marin`. Speech is transcribed with `gpt-4o-mini-transcribe` so both sides show in the chat.
-- Every time you start speaking, the app grabs a 640px JPEG from the active camera and sends it as an image, at most one frame every 1.5 seconds.
-- Tap the mic with nothing else and Sidekick greets you: "What would you like to show me?"
-- Replies follow your language (English, Mandarin, Malay, Tamil, Singlish-friendly) and stay under 3 sentences.
+### Voice assistant
 
-**Home screen (dark, phone-first)**
-- "What do you want to show me?" with the tagline "Sees what you see. Your personal assistant, always by your side."
-- Three quick buttons. Each one starts the camera and voice, sends its question with a photo, and Sidekick answers:
-  - A landmark: "What am I looking at? Tell me its story."
-  - A menu or sign: "Read this aloud and translate it for me."
-  - Plan my next stop: "Check the weather here and suggest where to go next."
-- Typing bar: **+** sends the current camera view, the text box sends a typed question with a photo, and the mic starts or stops voice.
-- Status label: Ready, Connecting, Listening, Thinking, Sidekick is speaking, or the error.
-- Small live camera tile (tap to enlarge) and a Phone camera / XIAO camera switch.
+- Voice-only mode is the default. Tap the orb or mic to talk. Sidekick replies aloud using OpenAI Realtime over WebRTC.
+- Open **Marin · Best** in the composer to pick from 10 voices and set the language to Auto, English, 中文, Bahasa Melayu, or தமிழ்.
+- Choose Fast (`gpt-realtime-2.1-mini`) or Best (`gpt-realtime-2.1`, the default), Relaxed (0.85×) or Normal pace, and Hands-free or Push to talk. With earphones, enable **Let me interrupt (use earphones)** to speak mid-reply.
+- Semantic voice activity detection uses low eagerness and noise reduction. Sidekick replies only to real transcribed speech and ignores filler and noise.
+- The mic mutes by default while Sidekick speaks to prevent feedback.
+- If autoplay is blocked, tap **Tap to hear Sidekick**. On laptops, choose speakers or headphones with **Sound output**. On phones, audio follows the connected earphones.
+- **Sidekick is speaking** appears during spoken replies. Typed messages also get spoken replies.
+- `get_weather` fetches the live NEA two-hour forecast. `save_memory` saves a photo and caption to the Scrapbook.
 
-**Tools**
-- `get_weather(area)`: the live NEA two-hour forecast for a Singapore area. Matching ignores case and falls back to the nearest match.
-- `save_memory(label, caption)`: snapshots the current frame into a polaroid card (photo, label, caption, time) in the Scrapbook.
+### Optional camera
 
-**Side menu**
-- History: every conversation is saved after each turn (browser storage, last 30). The live one is marked "Live". Tap to read it again, or × to delete it.
-- New conversation clears the chat.
-- Scrapbook: your saved photo cards (browser storage, last 20).
-- On a phone it slides in from the menu button. On a laptop it stays open on the left.
+- With the camera on, the full-screen preview shows up to two live captions, each held for at least six seconds. Tap **See full chat** for the transcript.
+- Tap the large **Look** shutter to send a frame. The preview flashes when Sidekick sends a frame.
+- Start the camera with **Turn on camera**, **Look**, or a quick chip. Flip between front and rear cameras on phones or pick a camera on laptops. Mirroring applies only to the front preview.
+- Choose **This device** or **XIAO ESP32-S3**. The XIAO source requires the local server.
+- Sidekick sends a camera frame only with a real question, **Look**, a quick chip, or a typed message.
+- Quick chips include **Just chat**, **A landmark**, **A menu or sign**, and **Plan my next stop**.
 
-**Cameras**
-- Phone: the rear camera through the browser.
-- XIAO ESP32-S3 Sense: the board posts a JPEG to the server every 2 seconds, and the page shows the latest frame and uses it for questions.
+### Sidebar
 
-**Audio**
-- Sidekick's voice plays through whatever the phone uses for audio, so connected earbuds or headphones get it. Connect them before you tap the mic.
+- The sidebar includes **New conversation**, **Library**, **Create**, **History**, **Scrapbook**, **Sound output**, and System, Light, or Dark theme.
+- **History** opens past conversations in the main window while a live call continues. Conversation links use `#chat/<id>` and support the browser Back button.
+- **Library** is a shared public catalogue of every image sent, with one frame per question plus saved memories. It groups images by day and offers a full-screen viewer and downloads.
 
-**Server endpoints**
-- `POST /session`: mints an ephemeral Realtime key (retries with `gpt-realtime-2.1` if the default model is rejected). Without a key it returns `OPENAI_API_KEY not set`.
-- `GET /weather?area=`: the NEA forecast as `{area, forecast, valid, matched}`.
-- `POST /frame` (raw `image/jpeg`), `GET /frame.jpg`, `GET /frame/status`: the XIAO frame relay.
+### Create studio API
 
-**Not built yet**
-- A Configure sheet to pick voice, model and language. The voice is fixed to `marin` and the model is set by `OPENAI_REALTIME_MODEL`.
-- Bottom tabs (Home / Scrapbook / Camera).
-- A mute button. The mic button starts and stops the whole session.
+- Open **Create** at `/create/` for the ElevenLabs track. Upload up to 20 photos and videos. Sidekick asks aloud, "What would you like to make?" Answer by tapping, typing, or speaking.
+- **Collage** exports a grid, polaroid, or mosaic as a PNG.
+- **Storybook for kids** offers page turns, **Read to me** with ElevenLabs narration and word highlighting, autoplay, and print to PDF.
+- **Video for socials** combines Ken Burns motion, captions, and narration. Export a Reel, Square, or Wide WebM.
+- Story quality options are Quick (`gpt-6-luna`, high effort), Detailed (`gpt-6.1-terra`, medium), and Most detailed (`gpt-6.2-sol`, medium).
+- The next merge from `t3/create-style-prompt-plumbing` adds custom instructions, genre, and five image styles (Watercolour, Crayon, Comic, Pastel, and Vintage).
+- That merge also adds palettes extracted from uploads or chosen from presets, and an owner system prompt file at `server/prompts/create-system.md`.
 
 ## Run it locally
 
@@ -65,7 +57,7 @@ cp .env.example .env   # then set OPENAI_API_KEY
 npm start
 ```
 
-Open `http://localhost:3000`, tap the mic or a suggestion, and allow microphone and camera access.
+Open `http://localhost:3000`, tap the mic or a suggestion, and allow microphone access. Allow camera access if you turn on the camera.
 
 Phone browsers need HTTPS for the mic and camera. Run `npx localtunnel --port 3000` or `cloudflared tunnel --url http://localhost:3000` and open the HTTPS URL on your phone.
 
@@ -74,12 +66,17 @@ Phone browsers need HTTPS for the mic and camera. Run `npx localtunnel --port 30
 | Variable | Required | Default |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | yes | none |
-| `OPENAI_REALTIME_MODEL` | no | `gpt-realtime-2.1-mini` |
+| `ELEVENLABS_API_KEY` | for Create narration | none |
+| `ELEVENLABS_VOICE_ID` | no | Darian |
+| `OPENAI_REALTIME_MODEL` | no | `gpt-realtime-2.1` |
+| `OPENAI_TEXT_MODEL` | no | `gpt-6-luna` |
+| `OPENAI_DETAILED_MODEL` | no | `gpt-6.1-terra` |
+| `OPENAI_MAX_MODEL` | no | `gpt-6.2-sol` |
 | `PORT` | no | `3000` |
 
-On the ChatGPT Site: ChatGPT Sites → Sidekick → More actions (•••) → Settings → Environment variables → Add variable `OPENAI_API_KEY`, mark it secret, then republish.
+On ChatGPT Sites, open **Sidekick** → **More actions (•••)** → **Settings** → **Environment variables**. Add the keys and any model or voice overrides you use, mark API keys as secret, then republish.
 
-## Create studio
+## Create studio API
 
 Set `OPENAI_API_KEY` in `.env` to generate children's stories and social video scripts from photos. Set `ELEVENLABS_API_KEY` to turn the text into MP3 narration.
 
@@ -110,4 +107,4 @@ Darian is a Voice Library voice. Use an ElevenLabs plan with Voice Library API a
 
 ## XIAO camera
 
-Follow the [firmware setup](firmware/xiao_esp32s3/README.md), then tap **XIAO camera** at the top of the page. The board and the laptop must be on the same 2.4 GHz hotspot.
+Follow the [firmware setup](firmware/xiao_esp32s3/README.md), then select **XIAO ESP32-S3** as the camera source. The board and the laptop must be on the same 2.4 GHz hotspot.
