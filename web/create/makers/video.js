@@ -282,10 +282,10 @@ export async function makeVideo(files, {
           const end = base + part.stop;
           gain.gain.setValueAtTime(part.gain, Math.max(begin, end - part.fade));
           gain.gain.linearRampToValueAtTime(0, end);
-          source.stop(end + 0.05);
         }
         source.connect(gain).connect(audioDestination);
         source.start(begin);
+        if (part.stop) source.stop(base + part.stop + 0.05);
       }
     }
     const total = titleDuration + slides.reduce((sum, slide) => sum + slide.duration, 0) + OUTRO_DURATION;
