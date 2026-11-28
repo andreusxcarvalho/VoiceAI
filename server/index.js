@@ -1,5 +1,7 @@
 import dotenv from "dotenv";
 import express from "express";
+import { mkdir, readFile, rename, utimes, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import library from "./library.js";
 import createRouter from "./create.js";
@@ -159,6 +161,70 @@ app.get("/frame/status", (_req, res) => {
 
 app.use("/library", library);
 app.use("/api/create", express.json({ limit: CREATE_JSON_LIMIT }), createRouter);
+
+// Scrapbook sync: every saved memory lands in TRIP_DIR as a JPEG plus an entry in
+// trip_log.json, ready for the ElevenLabs recap pipeline (travel-recap/recap.py).
+const TRIP_DIR = path.resolve(process.env.SIDEKICK_TRIP_DIR || fileURLToPath(new URL("../trip/", import.meta.url)));
+const TRIP_LOG = path.join(TRIP_DIR, "trip_log.json");
+let tripWrite = Promise.resolve();
+
+async function readTripLog() {
+  try {
+    const log = JSON.parse(await readFile(TRIP_LOG, "utf8"));
+    if (Array.isArray(log?.moments)) return log;
+  } catch {}
+  return { source: "Sidekick", moments: [] };
+}
+
+function clean(text, max) {
+  return typeof text === "string" ? text.trim().slice(0, max) : "";
+}
+
+async function storeMemory(body) {
+  const label = clean(body?.label, 120);
+  const caption = clean(body?.caption, 400);
+  const time = new Date(body?.time);
+  const image = typeof body?.image === "string" ? body.image : "";
+  if (!label || !caption || Number.isNaN(time.getTime()) || !image.startsWith("data:image/jpeg;base64,")) {
+    const error = new Error("label, caption, time and a JPEG data URL are required");
+    error.status = 400;
+    throw error;
+  }
+  await mkdir(TRIP_DIR, { recursive: true });
+  const log = await readTripLog();
+  const existing = log.moments.find((m) => m.time === time.toISOString() && m.label === label);
+  if (existing) return { saved: true, file: existing.file, duplicate: true };
+
+  const stamp = time.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "moment";
+  const file = `${stamp}-${slug}.jpg`;
+  const jpeg = path.join(TRIP_DIR, file);
+  await writeFile(jpeg, Buffer.from(image.slice(image.indexOf(",") + 1), "base64"));
+  await utimes(jpeg, time, time); // recap.py orders scenes by capture time
+
+  const conversation = Array.isArray(body?.conversation)
+    ? body.conversation.slice(-6).map((t) => ({
+        role: t?.role === "user" ? "traveller" : "guide",
+        text: clean(t?.text, 400),
+      })).filter((t) => t.text)
+    : [];
+  log.moments.push({ file, label, caption, time: time.toISOString(), conversation });
+  log.moments.sort((a, b) => a.time.localeCompare(b.time));
+  await writeFile(`${TRIP_LOG}.tmp`, JSON.stringify(log, null, 2));
+  await rename(`${TRIP_LOG}.tmp`, TRIP_LOG);
+  return { saved: true, file };
+}
+
+app.post("/memories", express.json({ limit: "8mb" }), async (req, res, next) => {
+  const job = tripWrite.then(() => storeMemory(req.body));
+  tripWrite = job.catch(() => {});
+  try {
+    res.json(await job);
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.use(express.static(fileURLToPath(new URL("../web/", import.meta.url))));
 
 app.use((error, _req, res, next) => {

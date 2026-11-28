@@ -148,6 +148,8 @@ try {
 } catch {}
 let memories = loadMemories();
 let sessions = loadHistory();
+// Backfill memories saved before sync existed (the server ignores duplicates).
+for (const memory of [...memories].reverse()) void syncMemory(memory);
 
 document.querySelector("#wordmark").textContent = BRAND;
 document.querySelector("#chat-wordmark").textContent = BRAND;
@@ -673,6 +675,27 @@ function renderMemories() {
   }
 }
 
+// Send saved memories to the laptop server so the post-trip recap can use them.
+function recentConversation() {
+  return [...transcript.querySelectorAll("li")].slice(-6).map((row) => ({
+    role: row.dataset.role,
+    text: row.querySelector("p")?.textContent ?? "",
+  }));
+}
+
+async function syncMemory(memory) {
+  try {
+    const response = await fetch("/memories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(memory),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  } catch (error) {
+    console.warn("Could not sync memory to the trip folder.", error);
+  }
+}
+
 function saveMemory({ label, caption }) {
   if (typeof label !== "string" || typeof caption !== "string" || !label.trim() || !caption.trim()) {
     return { error: "A label and caption are required" };
@@ -690,6 +713,7 @@ function saveMemory({ label, caption }) {
   });
   memories = [memory, ...memories].slice(0, MAX_MEMORIES);
   renderMemories();
+  void syncMemory({ ...memory, conversation: recentConversation() });
   try {
     localStorage.setItem(SCRAPBOOK_KEY, JSON.stringify(memories));
     return { saved: true, label: memory.label, time: memory.time };
