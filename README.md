@@ -12,9 +12,7 @@ Built for the AI Voice Hackathon, Singapore, 28 Nov 2026, on the OpenAI track an
 
 Fifty seconds from the hackathon floor. The laptop is running Sidekick. The camera is a phone. Ask what is in the room, and it answers out loud.
 
-<video src="https://github.com/andreusxcarvalho/VoiceAI/raw/main/docs/demo.mp4" controls playsinline></video>
-
-[Open the demo video](docs/demo.mp4)
+[Watch the demo](docs/demo.mp4)
 
 The clip-on camera is a Seeed XIAO ESP32-S3 Sense on a power bank. It posts a photo to the laptop every two seconds, and that photo is what Sidekick sees.
 
