@@ -88,7 +88,15 @@ Set `OPENAI_API_KEY` in `.env` to generate children's stories and social video s
 - `POST /api/create/script` takes `images` and `style: "social"`. It returns a short voiceover script, one caption per image, and hashtags.
 - `POST /api/create/narrate` takes `text` of up to 2,500 characters and an optional `voiceId`. It returns MP3 audio.
 
-The story and script endpoints accept 1–20 base64 JPEG or PNG data URLs, up to 4 MiB per image and 25 MiB per JSON request. `OPENAI_TEXT_MODEL` overrides `gpt-5.4-mini`. Narration uses `eleven_multilingual_v2` with Darian (`gOupLcAkjEnguROwi4oS`). Set `ELEVENLABS_VOICE_ID` to use a different voice by default.
+The story and script endpoints accept 1–20 base64 JPEG or PNG data URLs, up to 4 MiB per image and 25 MiB per JSON request. Both accept a `quality` field. If you omit `quality`, `detailed: true` selects Detailed. Otherwise, the default is Quick.
+
+| Studio option | `quality` | Default model | Reasoning | Timeout | Model override |
+|---|---|---|---|---|---|
+| Quick | `standard` | `gpt-6-luna` | High | 60 seconds | `OPENAI_TEXT_MODEL` |
+| Detailed | `detailed` | `gpt-6.1-terra` | Medium | 90 seconds | `OPENAI_DETAILED_MODEL` |
+| Most detailed | `max` | `gpt-6.2-sol` | Medium | 150 seconds | `OPENAI_MAX_MODEL` |
+
+The studio speaks its prompts and progress by default. The speaker button controls prompts, and the microphone accepts answers in browsers that support speech recognition. Prompts use browser speech synthesis if ElevenLabs is unavailable. MP3 narration uses `eleven_multilingual_v2` with Darian (`gOupLcAkjEnguROwi4oS`). Set `ELEVENLABS_VOICE_ID` to use a different voice by default.
 
 Darian is a Voice Library voice. Use an ElevenLabs plan with Voice Library API access, or set `ELEVENLABS_VOICE_ID` to a voice your API key can use.
 
