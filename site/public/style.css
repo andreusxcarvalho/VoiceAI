@@ -591,3 +591,7 @@ h1, h2, h3, p { margin: 0; }
   .sidebar, .look-disc { transition: none; }
   .mic.live, .status[data-speaking="true"]::before, .transcript-panel li[data-role] { animation: none; }
 }
+
+button.voice-orb { padding: 0; font: inherit; color: inherit; background-clip: padding-box; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button.voice-orb:focus-visible { outline: 3px solid var(--accent, #3ddc97); outline-offset: 6px; }
+button.voice-orb:active { transform: scale(.97); }

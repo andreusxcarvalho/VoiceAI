@@ -222,7 +222,7 @@ document.addEventListener("keydown", (event) => {
 function setStatus(message, state = "live") {
   status.textContent = message;
   status.dataset.state = state;
-  voiceStatus.textContent = state === "idle" ? "Tap the mic to talk" : message === "Listening" ? "Listening…" : message;
+  voiceStatus.textContent = state === "idle" ? "Tap the orb to talk" : message === "Listening" ? "Listening…" : message;
   cameraScreen.dataset.voiceState = currentCall?.playing ? "speaking" : currentCall?.hearingSpeech ? "listening" : "idle";
 }
 
@@ -1045,6 +1045,19 @@ callButton.addEventListener("keyup", (event) => {
 });
 callButton.addEventListener("blur", () => endTalking(false));
 window.addEventListener("blur", () => endTalking(false));
+
+const voiceOrb = document.querySelector("#voice-orb");
+voiceOrb?.addEventListener("click", () => {
+  if (currentCall?.pushToTalk) return;
+  callButton.click();
+});
+voiceOrb?.addEventListener("pointerdown", (event) => {
+  if (event.button === 0 && event.isPrimary && beginTalking()) voiceOrb.setPointerCapture(event.pointerId);
+});
+voiceOrb?.addEventListener("pointerup", (event) => {
+  if (voiceOrb.hasPointerCapture(event.pointerId)) endTalking(true);
+});
+voiceOrb?.addEventListener("lostpointercapture", () => endTalking(false));
 
 lookButton.addEventListener("click", () => {
   if (demo) {
