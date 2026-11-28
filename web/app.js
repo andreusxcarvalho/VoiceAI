@@ -37,6 +37,7 @@ const BRAND = document.title.split(" · ")[0];
 const SCRAPBOOK_KEY = "sidekick.scrapbook";
 const HISTORY_KEY = "sidekick.history";
 const CAMERA_ID_KEY = "sidekick.cameraId";
+const FACING_KEY = "sidekick.facing";
 const VOICE_KEY = "sidekick.voice";
 const MAX_MEMORIES = 20;
 const MAX_SESSIONS = 30;
@@ -57,6 +58,7 @@ const cameraMessage = document.querySelector("#camera-message");
 const cameraInputs = document.querySelectorAll('input[name="camera"]');
 const cameraDevice = document.querySelector("#camera-device");
 const viewfinder = document.querySelector("#viewfinder");
+const flipCamera = document.querySelector("#flip-camera");
 const expandIcon = viewfinder.querySelector(".expand-icon");
 const speaker = document.querySelector("#speaker");
 const transcript = document.querySelector("#transcript");
@@ -74,13 +76,20 @@ const scrapbook = document.querySelector("#memories");
 const scrapbookEmpty = document.querySelector("#scrapbook-empty");
 const canvas = document.createElement("canvas");
 const context = canvas.getContext("2d");
+const mobileCamera = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
 
 let currentCall = null;
 let camera = null;
 let phonePreviewRequested = false;
 let cameraAccessGranted = false;
 let cameraDeviceId = "";
-try { cameraDeviceId = localStorage.getItem(CAMERA_ID_KEY) || ""; } catch {}
+let preferredFacing = "";
+try {
+  cameraDeviceId = localStorage.getItem(CAMERA_ID_KEY) || "";
+  const facing = localStorage.getItem(FACING_KEY);
+  if (facing === "user" || facing === "environment") preferredFacing = facing;
+} catch {}
 let memories = loadMemories();
 let sessions = loadHistory();
 
@@ -108,6 +117,8 @@ function showCameraMessage(message) {
   expandIcon.hidden = !canExpand;
   if (!canExpand) viewfinder.setAttribute("aria-pressed", "false");
   viewfinder.setAttribute("aria-label", canExpand ? "Enlarge camera preview" : message);
+  flipCamera.hidden = camera.source !== "phone" || Boolean(message);
+  flipCamera.disabled = !mobileCamera && cameraDevice.options.length < 3;
 }
 
 function stopTracks(stream) {
@@ -138,6 +149,7 @@ async function refreshCameraDevices() {
     ({ deviceId, label }, index) => new Option(label || "Camera " + (index + 1), deviceId)
   ));
   cameraDevice.hidden = preview?.source !== "phone" || cameras.length < 2;
+  flipCamera.disabled = !mobileCamera && cameras.length < 2;
   if (cameraDeviceId && !cameras.some(({ deviceId }) => deviceId === cameraDeviceId)) {
     rememberCamera("");
     void updateCamera();
@@ -149,7 +161,9 @@ async function updateCamera(retry = false) {
   const source = document.querySelector('input[name="camera"]:checked').value;
   const usePhone = source === "phone" && phonePreviewRequested;
   const deviceId = usePhone ? cameraDeviceId : "";
-  if (camera?.source === source && camera.usePhone === usePhone && camera.deviceId === deviceId && !(retry && camera.failed)) return;
+  const facing = mobileCamera && !deviceId ? preferredFacing : "";
+  if (camera?.source === source && camera.usePhone === usePhone && camera.deviceId === deviceId &&
+      camera.facing === facing && !(retry && camera.failed)) return;
 
   clearTimeout(camera?.timer);
   stopTracks(camera?.stream);
@@ -159,7 +173,7 @@ async function updateCamera(retry = false) {
   image.removeAttribute("src");
   cameraDevice.hidden = source !== "phone" || cameraDevice.options.length < 3;
 
-  const preview = { source, usePhone, deviceId };
+  const preview = { source, usePhone, deviceId, facing };
   camera = preview;
   if (source === "xiao") {
     showCameraMessage("Waiting for the XIAO camera…");
@@ -174,9 +188,8 @@ async function updateCamera(retry = false) {
   showCameraMessage("Opening your camera…");
   preview.pending = true;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: "environment" } },
-    });
+    const stream = await openDeviceCamera(preview);
+    if (!stream) return;
     if (camera !== preview) {
       stopTracks(stream);
       return;
@@ -211,6 +224,21 @@ async function updateCamera(retry = false) {
   } finally {
     preview.pending = false;
   }
+}
+
+async function openDeviceCamera(preview) {
+  const { deviceId, facing } = preview;
+  const media = navigator.mediaDevices;
+  if (deviceId) return media.getUserMedia({ video: { deviceId: { exact: deviceId } } });
+  if (facing) {
+    try {
+      return await media.getUserMedia({ video: { facingMode: { exact: facing } } });
+    } catch (error) {
+      if (camera !== preview) return null;
+      if (error.name !== "OverconstrainedError" && error.name !== "NotFoundError") throw error;
+    }
+  }
+  return media.getUserMedia({ video: { facingMode: { ideal: facing || "environment" } } });
 }
 
 function pollImage(preview) {
@@ -704,6 +732,24 @@ viewfinder.addEventListener("click", () => {
 cameraInputs.forEach((input) => input.addEventListener("change", () => updateCamera()));
 cameraDevice.addEventListener("change", () => {
   rememberCamera(cameraDevice.value);
+  void updateCamera();
+});
+flipCamera.addEventListener("click", () => {
+  const settings = camera?.stream?.getVideoTracks()[0]?.getSettings();
+  if (mobileCamera) {
+    const facing = settings?.facingMode || preferredFacing || "environment";
+    preferredFacing = facing === "user" ? "environment" : "user";
+    try { localStorage.setItem(FACING_KEY, preferredFacing); } catch {}
+    rememberCamera("");
+    cameraDevice.value = "";
+  } else {
+    const devices = Array.from(cameraDevice.options).slice(1);
+    const index = devices.findIndex(({ value }) => value === (cameraDeviceId || settings?.deviceId));
+    if (devices.length < 2) return;
+    const next = devices[(index + 1) % devices.length];
+    rememberCamera(next.value);
+    cameraDevice.value = next.value;
+  }
   void updateCamera();
 });
 navigator.mediaDevices?.addEventListener("devicechange", refreshCameraDevices);

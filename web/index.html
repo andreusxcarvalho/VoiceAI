@@ -95,12 +95,15 @@
         </div>
       </header>
 
-      <button class="viewfinder" id="viewfinder" type="button" aria-pressed="false" aria-label="Tap to turn on camera">
-        <video id="phone-camera" autoplay muted playsinline hidden></video>
-        <img id="xiao-camera" alt="" hidden>
-        <span id="camera-message">Tap to turn on camera</span>
-        <span class="expand-icon" aria-hidden="true" hidden>⤢</span>
-      </button>
+      <div class="camera-tile">
+        <button class="viewfinder" id="viewfinder" type="button" aria-pressed="false" aria-label="Tap to turn on camera">
+          <video id="phone-camera" autoplay muted playsinline hidden></video>
+          <img id="xiao-camera" alt="" hidden>
+          <span id="camera-message">Tap to turn on camera</span>
+          <span class="expand-icon" aria-hidden="true" hidden>⤢</span>
+        </button>
+        <button class="flip-camera" id="flip-camera" type="button" aria-label="Flip camera" title="Flip camera" hidden>⟲</button>
+      </div>
 
       <div class="stage">
         <section class="welcome" id="welcome">
