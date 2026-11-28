@@ -639,6 +639,20 @@ function saveMemory({ label, caption }) {
   }
 }
 
+// Live-assistant hook: open Recap prefilled. It writes the script and stops at review;
+// no voice credits are spent until the user taps Render.
+function openRecap({ prompt, mode, kid_name: kidName, kid_age: kidAge }) {
+  if (typeof prompt !== "string" || !prompt.trim()) return { error: "A prompt is required" };
+  const query = new URLSearchParams({ prompt: prompt.trim().slice(0, 500), mode: mode === "bedtime" ? "bedtime" : "vlog", auto: "1" });
+  if (typeof kidName === "string" && kidName.trim()) query.set("kid", kidName.trim().slice(0, 40));
+  if (Number.isInteger(kidAge) && kidAge > 0) query.set("age", String(kidAge));
+  const url = "create/recap.html?" + query;
+  const opened = window.open(url, "sidekick-recap");
+  if (!opened) setTimeout(() => location.assign(url), 2_500);
+  const todays = memories.filter((memory) => new Date(memory.time).toDateString() === new Date().toDateString()).length;
+  return { opened: true, moments_today: todays, note: "The script will be ready to review; nothing is narrated until the user taps Render." };
+}
+
 async function fetchWeather(area, signal) {
   if (typeof area !== "string" || !area.trim()) return { error: "An area is required" };
   const response = await fetch(API.weather + "?" + new URLSearchParams({ area }), { signal });
@@ -653,6 +667,8 @@ async function runTool(call, item) {
         return await fetchWeather(args.area, call.abort.signal);
       case "save_memory":
         return saveMemory(args);
+      case "make_recap":
+        return openRecap(args);
       default:
         return { error: "Unknown tool" };
     }

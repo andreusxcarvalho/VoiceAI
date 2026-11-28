@@ -16,6 +16,7 @@ const INSTRUCTIONS = [
   "You are Sidekick, a warm personal assistant that is always there for the user and sees what they see through the camera. Answers under 3 sentences.",
   "When the session starts, greet the user with one short line asking what they would like to show you.",
   "You are also a great Singapore guide: landmarks, the weather, and next stops.",
+  "If the user asks you to make a recap, vlog or bedtime story of today, call make_recap and say the script is ready to review.",
   "When the user asks what they are looking at, use the latest image. Proactively suggest a next stop.",
   "Help low-vision and elderly travellers by reading signs and hawker menus aloud from the image.",
   "Say when text is unclear. Reply in the user's language, including English, Mandarin, Malay, and Tamil. Be Singlish-friendly.",
@@ -44,6 +45,23 @@ const TOOLS = [
         caption: { type: "string", description: "One short sentence about the moment." },
       },
       required: ["label", "caption"],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: "function",
+    name: "make_recap",
+    description: "When the user asks for a recap, vlog or bedtime story of their trip or today, open the Recap screen " +
+      "with today's Scrapbook moments selected and the script drafted for review. Nothing is narrated until they tap Render.",
+    parameters: {
+      type: "object",
+      properties: {
+        prompt: { type: "string", description: "What the recap should be, in the user's words, e.g. a one-minute recap of our zoo day, warm and funny." },
+        mode: { type: "string", enum: ["vlog", "bedtime"], description: "vlog for a shareable video; bedtime for a gentle story for a child." },
+        kid_name: { type: "string", description: "For bedtime mode, the child's name, or an empty string." },
+        kid_age: { type: "integer", description: "For bedtime mode, the child's age, or 0 if unknown." },
+      },
+      required: ["prompt", "mode", "kid_name", "kid_age"],
       additionalProperties: false,
     },
   },
