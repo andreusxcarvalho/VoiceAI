@@ -2,10 +2,14 @@ import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 import { getWeather, startSession } from "./jalan-routes";
+import { serveLibrary } from "./library-routes";
 
 const worker = {
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
+    if (url.pathname === "/library" || url.pathname.startsWith("/library/")) {
+      return serveLibrary(request, url, env);
+    }
     if (url.pathname === "/session") {
       if (request.method === "POST") return startSession(request, env);
       return new Response(null, { status: 405, headers: { Allow: "POST" } });

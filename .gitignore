@@ -4,3 +4,4 @@ node_modules
 /site/node_modules/
 /site/.env*
 /site/.dev.vars*
+/data/

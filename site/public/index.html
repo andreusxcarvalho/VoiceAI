@@ -46,6 +46,7 @@
         <button class="icon close-sidebar" id="close-sidebar" type="button" aria-label="Close sidebar">×</button>
       </div>
       <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">+</span> New conversation</button>
+      <a class="library-link" id="library-link" href="#library"><span class="picture-icon" aria-hidden="true"></span> Library</a>
       <section class="history" aria-labelledby="history-title">
         <h2 id="history-title">History</h2>
         <p class="sidebar-empty" id="history-empty">No conversations yet.</p>
@@ -123,6 +124,7 @@
             <button class="icon mic" id="call" type="button" aria-label="Start voice" title="Start voice" aria-pressed="false"><span class="mic-icon" aria-hidden="true"></span></button>
             <button class="icon send" type="submit" title="Send message" aria-label="Send message">↑</button>
           </form>
+          <p class="sharing-note">Camera images sent in this chat are visible in the <a href="#library">public Library</a>.</p>
           <div class="suggestions" id="suggestions" aria-label="Suggestions">
             <button type="button" data-prompt="What am I looking at? Tell me its story."><span aria-hidden="true">🏛</span> A landmark</button>
             <button type="button" data-prompt="Read this aloud and translate it for me."><span aria-hidden="true">▤</span> A menu or sign</button>
@@ -132,6 +134,39 @@
       </div>
       <audio id="speaker" autoplay></audio>
     </main>
+    <main class="library" id="library" aria-labelledby="library-title" hidden>
+      <header class="library-header">
+        <div class="library-heading">
+          <button class="icon library-menu" id="library-menu" type="button" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span></button>
+          <h1 id="library-title" tabindex="-1">Library</h1>
+          <a class="library-chat" href="#chat">Back to chat</a>
+        </div>
+        <p>Shared library: images here are visible to anyone with this link.</p>
+      </header>
+      <div class="library-scroll" id="library-scroll">
+        <p class="library-empty" id="library-empty" hidden>Images Sidekick sees will appear here.</p>
+        <div id="library-groups"></div>
+        <button class="library-more" id="library-more" type="button" hidden>Load more</button>
+      </div>
+    </main>
   </div>
+  <dialog class="library-viewer" id="library-viewer" aria-labelledby="viewer-title">
+    <div class="viewer-layout">
+      <header class="viewer-header">
+        <h2 id="viewer-title">Image</h2>
+        <a id="viewer-download" download>Download</a>
+        <button class="icon" id="viewer-close" type="button" aria-label="Close image" autofocus>×</button>
+      </header>
+      <div class="viewer-image">
+        <button class="icon" id="viewer-prev" type="button" aria-label="Previous image">‹</button>
+        <img id="viewer-photo" alt="">
+        <button class="icon" id="viewer-next" type="button" aria-label="Next image">›</button>
+      </div>
+      <footer class="viewer-details">
+        <p id="viewer-meta"></p>
+        <p id="viewer-caption" hidden></p>
+      </footer>
+    </div>
+  </dialog>
 </body>
 </html>

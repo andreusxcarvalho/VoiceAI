@@ -1,3 +1,5 @@
+import { setupLibrary, uploadLibraryImage } from "./library.js";
+
 const API = {
   session: "session",
   weather: "weather",
@@ -42,6 +44,7 @@ const VOICE_KEY = "sidekick.voice";
 const MAX_MEMORIES = 20;
 const MAX_SESSIONS = 30;
 const JPEG_PREFIX = "data:image/jpeg;base64,";
+const LIBRARY_JPEG_LENGTH = JPEG_PREFIX.length + Math.floor(1_000_000 / 3) * 4;
 const GREETING = 'Say only one short greeting asking what the user would like to show you. In English, say "What would you like to show me?"';
 
 const callButton = document.querySelector("#call");
@@ -66,6 +69,7 @@ const transcriptPanel = document.querySelector("#transcript-panel");
 const sidebar = document.querySelector("#sidebar");
 const openSidebar = document.querySelector("#open-sidebar");
 const closeSidebar = document.querySelector("#close-sidebar");
+const libraryMenu = document.querySelector("#library-menu");
 const voicePicker = document.querySelector("#voice-picker");
 const voiceHint = document.querySelector("#voice-hint");
 const backdrop = document.querySelector("#backdrop");
@@ -288,18 +292,25 @@ function captureForChannel(call) {
   return captureFrame(Math.min(dataChannelLimit, 131_072) - 512);
 }
 
-function sendUserMessage(call, content) {
-  return send(call, {
+function sendUserMessage(call, content, prompt) {
+  const sent = send(call, {
     type: EVENT.createItem,
     item: { type: ITEM.message, role: "user", content },
   });
+  const photo = content.find(({ type }) => type === ITEM.image);
+  if (sent && photo) {
+    void uploadLibraryImage({ image: photo.image_url, source: camera.source, kind: "look", prompt });
+  }
+  return sent;
 }
 
-function attachFrame(call) {
+function attachFrame(call, speechId) {
+  if (call.speechFrames.has(speechId)) return;
   if (performance.now() - call.frameTime < FRAME_INTERVAL_MS) return;
   const imageUrl = captureForChannel(call);
   if (imageUrl && sendUserMessage(call, [{ type: ITEM.image, image_url: imageUrl }])) {
     call.frameTime = performance.now();
+    if (speechId) call.speechFrames.add(speechId);
   }
 }
 
@@ -382,7 +393,7 @@ function dispatchPrompts(call) {
   const content = [];
   if (prompt.text) content.push({ type: ITEM.text, text: prompt.text });
   if (imageUrl) content.push({ type: ITEM.image, image_url: imageUrl });
-  if (content.length && !sendUserMessage(call, content)) return;
+  if (content.length && !sendUserMessage(call, content, prompt.text || (prompt.requireFrame ? "Look" : undefined))) return;
   if (imageUrl) call.frameTime = performance.now();
   if (prompt.text) {
     addTranscript(call, "user", Symbol("prompt"), prompt.text);
@@ -450,7 +461,7 @@ function saveMemory({ label, caption }) {
   if (typeof label !== "string" || typeof caption !== "string" || !label.trim() || !caption.trim()) {
     return { error: "A label and caption are required" };
   }
-  const photo = captureFrame();
+  const photo = captureFrame(LIBRARY_JPEG_LENGTH);
   if (!photo) return { error: "Camera view unavailable" };
   const memory = {
     label: label.trim(),
@@ -458,6 +469,9 @@ function saveMemory({ label, caption }) {
     image: photo,
     time: new Date().toISOString(),
   };
+  void uploadLibraryImage({
+    image: photo, source: camera.source, kind: "memory", label: memory.label, caption: memory.caption,
+  });
   memories = [memory, ...memories].slice(0, MAX_MEMORIES);
   renderMemories();
   try {
@@ -531,7 +545,7 @@ async function handleEvent(call, event) {
     case EVENT.speechStarted:
       setStatus("Listening…");
       try {
-        attachFrame(call);
+        attachFrame(call, event.item_id);
       } catch (error) {
         setStatus("Could not capture an image. " + error.message, "error");
       }
@@ -617,6 +631,7 @@ async function startCall(initialPrompt) {
   const call = {
     abort: new AbortController(),
     frameTime: -Infinity,
+    speechFrames: new Set(),
     lines: new Map(),
     prompts: [initialPrompt || { greeting: true }],
     history: newSession(),
@@ -838,12 +853,14 @@ function setSidebar(open) {
   sidebar.classList.toggle("is-open", open);
   backdrop.hidden = !open;
   openSidebar.setAttribute("aria-expanded", String(open));
+  libraryMenu.setAttribute("aria-expanded", String(open));
 }
 
 openSidebar?.addEventListener("click", () => setSidebar(true));
 closeSidebar?.addEventListener("click", () => setSidebar(false));
 backdrop?.addEventListener("click", () => setSidebar(false));
 newChat?.addEventListener("click", () => {
+  if (location.hash === "#library") location.hash = "chat";
   clearTranscript(currentCall);
   if (currentCall) currentCall.history = newSession();
   setSidebar(false);
@@ -858,6 +875,8 @@ composer.addEventListener("submit", (event) => {
   message.value = "";
   queuePrompt({ text });
 });
+
+setupLibrary({ chat, setSidebar });
 
 void updateCamera();
 renderMemories();

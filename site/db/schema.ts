@@ -1,4 +1,11 @@
-// Intentionally empty by default.
-// Add Drizzle tables here when the site actually needs a database.
-// See examples/d1/db/schema.ts for an opt-in example.
-export {};
+import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+export const library = sqliteTable("library", {
+  id: text("id").primaryKey(),
+  createdAt: text("created_at").notNull(),
+  source: text("source", { enum: ["phone", "xiao"] }).notNull(),
+  kind: text("kind", { enum: ["look", "memory"] }).notNull(),
+  label: text("label"),
+  caption: text("caption"),
+  prompt: text("prompt"),
+}, (table) => [index("library_created_at_id").on(table.createdAt, table.id)]);
