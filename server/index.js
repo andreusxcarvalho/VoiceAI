@@ -3,14 +3,12 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import library from "./library.js";
 import createRouter from "./create.js";
+import { FALLBACK_MODEL, realtimeOptions } from "../site/lib/realtime-options.mjs";
 
 dotenv.config({ quiet: true });
 
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets";
 const FORECAST_URL = "https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast";
-const DEFAULT_MODEL = "gpt-realtime-2.1-mini";
-const FALLBACK_MODEL = "gpt-realtime-2.1";
-const VOICES = new Set(["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"]);
 const INSTRUCTIONS = [
   "You are Sidekick, a warm personal assistant that is always there for the user and sees what they see through the camera. Answers under 3 sentences.",
   "When the session starts, greet the user with one short line asking what they would like to show you.",
@@ -52,7 +50,7 @@ const app = express();
 const port = Number(process.env.PORT || 3000);
 let latestFrame = null;
 
-async function mintClientSecret(model, apiKey, voice) {
+async function mintClientSecret(model, apiKey, voice, languageInstruction) {
   const response = await fetch(CLIENT_SECRETS_URL, {
     method: "POST",
     headers: {
@@ -63,7 +61,7 @@ async function mintClientSecret(model, apiKey, voice) {
       session: {
         type: "realtime",
         model,
-        instructions: INSTRUCTIONS,
+        instructions: INSTRUCTIONS + languageInstruction,
         output_modalities: ["audio"],
         audio: {
           input: {
@@ -102,14 +100,12 @@ app.post("/session", express.json(), async (req, res) => {
     return res.status(500).json({ error: "OPENAI_API_KEY not set" });
   }
 
-  let model = process.env.OPENAI_REALTIME_MODEL?.trim() || DEFAULT_MODEL;
-  const requestedVoice = req.body?.voice;
-  const voice = VOICES.has(requestedVoice) ? requestedVoice : "marin";
+  let { model, voice, languageInstruction } = realtimeOptions(req.body, process.env.OPENAI_REALTIME_MODEL);
   try {
-    let result = await mintClientSecret(model, apiKey, voice);
+    let result = await mintClientSecret(model, apiKey, voice, languageInstruction);
     if (!result.ok && model !== FALLBACK_MODEL && rejectedModel(result)) {
       model = FALLBACK_MODEL;
-      result = await mintClientSecret(model, apiKey, voice);
+      result = await mintClientSecret(model, apiKey, voice, languageInstruction);
     }
     if (result.ok && typeof result.body.value === "string" && result.body.value) {
       return res.json({ value: result.body.value, model });

@@ -40,7 +40,13 @@ const SCRAPBOOK_KEY = "sidekick.scrapbook";
 const HISTORY_KEY = "sidekick.history";
 const CAMERA_ID_KEY = "sidekick.cameraId";
 const FACING_KEY = "sidekick.facing";
-const VOICE_KEY = "sidekick.voice";
+const SINK_KEY = "sidekick.sinkId";
+const VOICES = {
+  marin: "Marin (warm)", cedar: "Cedar (deep)", alloy: "Alloy", ash: "Ash", ballad: "Ballad",
+  coral: "Coral", echo: "Echo", sage: "Sage", shimmer: "Shimmer", verse: "Verse",
+};
+const LANGUAGES = { auto: "Auto", English: "English", "中文": "中文", "Bahasa Melayu": "Bahasa Melayu", "தமிழ்": "தமிழ்" };
+const TIERS = { Fast: "gpt-realtime-2.1-mini", Best: "gpt-realtime-2.1" };
 const MAX_MEMORIES = 20;
 const MAX_SESSIONS = 30;
 const JPEG_PREFIX = "data:image/jpeg;base64,";
@@ -52,25 +58,43 @@ const lookButton = document.querySelector("#look");
 const composer = document.querySelector("#composer");
 const message = document.querySelector("#message");
 const chat = document.querySelector("#chat");
-const welcome = document.querySelector("#welcome");
+const library = document.querySelector("#library");
 const suggestions = document.querySelector("#suggestions");
 const status = document.querySelector("#status");
 const video = document.querySelector("#phone-camera");
 const image = document.querySelector("#xiao-camera");
+const demoCamera = document.querySelector("#demo-camera");
+const demo = new URLSearchParams(location.search).get("demo") === "1";
+const cameraStart = document.querySelector("#camera-start");
 const cameraMessage = document.querySelector("#camera-message");
 const cameraInputs = document.querySelectorAll('input[name="camera"]');
 const cameraDevice = document.querySelector("#camera-device");
 const viewfinder = document.querySelector("#viewfinder");
 const flipCamera = document.querySelector("#flip-camera");
-const expandIcon = viewfinder.querySelector(".expand-icon");
+const shutterFlash = document.querySelector("#shutter-flash");
+const sentFrame = document.querySelector("#sent-frame");
+const sentFrameImage = document.querySelector("#sent-frame-image");
 const speaker = document.querySelector("#speaker");
+const audioUnlock = document.querySelector("#audio-unlock");
+const soundOutput = document.querySelector("#sound-output");
+const soundPicker = document.querySelector("#sound-picker");
 const transcript = document.querySelector("#transcript");
 const transcriptPanel = document.querySelector("#transcript-panel");
+const fullChat = document.querySelector("#full-chat");
+const chatSheet = document.querySelector("#chat-sheet");
+const chatSheetScroll = document.querySelector("#chat-sheet-scroll");
 const sidebar = document.querySelector("#sidebar");
 const openSidebar = document.querySelector("#open-sidebar");
 const closeSidebar = document.querySelector("#close-sidebar");
 const libraryMenu = document.querySelector("#library-menu");
-const voicePicker = document.querySelector("#voice-picker");
+const voiceControl = document.querySelector("#voice-control");
+const voicePill = document.querySelector("#voice-pill");
+const voiceMenu = document.querySelector("#voice-menu");
+const voiceSearch = document.querySelector("#voice-search");
+const voiceName = document.querySelector("#voice-name");
+const voiceTier = document.querySelector("#voice-tier");
+const voiceBackdrop = voiceControl.querySelector(".voice-backdrop");
+const voiceOptions = document.querySelector("#voice-options");
 const voiceHint = document.querySelector("#voice-hint");
 const backdrop = document.querySelector("#backdrop");
 const newChat = document.querySelector("#new-chat");
@@ -82,6 +106,9 @@ const canvas = document.createElement("canvas");
 const context = canvas.getContext("2d");
 const mobileCamera = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
+const desktop = matchMedia("(min-width: 960px)");
+const voiceSheet = matchMedia("(max-width: 699px)");
+const hasSoundPicker = typeof speaker.setSinkId === "function" && Boolean(navigator.mediaDevices);
 
 let currentCall = null;
 let camera = null;
@@ -89,24 +116,76 @@ let phonePreviewRequested = false;
 let cameraAccessGranted = false;
 let cameraDeviceId = "";
 let preferredFacing = "";
+let preferredSink = "";
+let sentFrameTimer;
 try {
   cameraDeviceId = localStorage.getItem(CAMERA_ID_KEY) || "";
   const facing = localStorage.getItem(FACING_KEY);
   if (facing === "user" || facing === "environment") preferredFacing = facing;
+  preferredSink = localStorage.getItem(SINK_KEY) || "";
 } catch {}
 let memories = loadMemories();
 let sessions = loadHistory();
 
 document.querySelector("#wordmark").textContent = BRAND;
-message.placeholder = "Ask " + BRAND + ", or tap the mic";
-try {
-  const savedVoice = localStorage.getItem(VOICE_KEY);
-  if (Array.from(voicePicker.options).some(({ value }) => value === savedVoice)) {
-    voicePicker.value = savedVoice;
+document.querySelector("#chat-wordmark").textContent = BRAND;
+message.placeholder = "Ask " + BRAND;
+
+function setupVoiceOptions(container, preference, options, fallback, display = (value) => options[value]) {
+  const key = "sidekick." + preference;
+  let selected = fallback;
+  try {
+    const saved = localStorage.getItem(key);
+    if (Object.hasOwn(options, saved)) selected = saved;
+  } catch {}
+  for (const value of Object.keys(options)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = display(value);
+    button.setAttribute("aria-pressed", String(value === selected));
+    button.addEventListener("click", () => {
+      container.querySelector("[aria-pressed=true]").setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-pressed", "true");
+      selected = value;
+      try { localStorage.setItem(key, value); } catch {}
+      renderVoicePill();
+    });
+    container.append(button);
   }
-} catch {}
-voicePicker.addEventListener("change", () => {
-  try { localStorage.setItem(VOICE_KEY, voicePicker.value); } catch {}
+  return () => selected;
+}
+
+const selectedVoice = setupVoiceOptions(voiceOptions, "voice", VOICES, "marin");
+const selectedLanguage = setupVoiceOptions(document.querySelector("#language-options"), "language", LANGUAGES, "auto");
+const selectedTier = setupVoiceOptions(document.querySelector("#tier-options"), "tier", TIERS, "Fast", (tier) => tier);
+renderVoicePill();
+
+function renderVoicePill() {
+  voiceName.textContent = VOICES[selectedVoice()].split(" ")[0];
+  voiceTier.textContent = "· " + selectedTier();
+}
+
+function toggleVoiceMenu(open, restoreFocus = true) {
+  if (open === !voiceMenu.hidden) return;
+  voiceMenu.hidden = voiceBackdrop.hidden = !open;
+  voicePill.setAttribute("aria-expanded", String(open));
+  if (open) (voiceSheet.matches ? voiceMenu : voiceSearch).focus();
+  else if (restoreFocus) voicePill.focus();
+}
+
+voicePill.addEventListener("click", () => toggleVoiceMenu(voiceMenu.hidden));
+voiceSearch.addEventListener("input", () => {
+  const query = voiceSearch.value.trim().toLowerCase();
+  for (const button of voiceOptions.children) button.hidden = !button.textContent.toLowerCase().includes(query);
+});
+voiceSearch.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") event.preventDefault();
+});
+document.addEventListener("pointerdown", (event) => {
+  if (event.target === voiceBackdrop || !voiceControl.contains(event.target)) toggleVoiceMenu(false, false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !voiceMenu.hidden) toggleVoiceMenu(false);
 });
 
 function setStatus(message, state = "live") {
@@ -114,15 +193,65 @@ function setStatus(message, state = "live") {
   status.dataset.state = state;
 }
 
-function showCameraMessage(message) {
+function playSpeaker(call) {
+  speaker.play().then(() => {
+    if (currentCall === call) audioUnlock.hidden = true;
+  }, (error) => {
+    if (currentCall === call && error.name !== "AbortError") audioUnlock.hidden = false;
+  });
+}
+
+async function refreshSoundOutputs() {
+  if (!hasSoundPicker || soundPicker.disabled) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    if (soundPicker.disabled) return;
+    const outputs = devices.filter(({ kind, deviceId }) => kind === "audiooutput" && deviceId && deviceId !== "default");
+    soundPicker.replaceChildren(new Option("System default", ""), ...outputs.map(
+      ({ deviceId, label }, index) => new Option(label || "Output " + (index + 1), deviceId)
+    ));
+    soundOutput.hidden = false;
+    soundPicker.value = outputs.some(({ deviceId }) => deviceId === speaker.sinkId) ? speaker.sinkId : "";
+    if (preferredSink !== speaker.sinkId && outputs.some(({ deviceId }) => deviceId === preferredSink)) {
+      await selectSoundOutput(preferredSink);
+    }
+  } catch (error) {
+    console.warn("Could not list sound outputs.", error);
+  }
+}
+
+async function selectSoundOutput(deviceId) {
+  soundPicker.disabled = true;
+  try {
+    await speaker.setSinkId(deviceId);
+    preferredSink = deviceId;
+    try { localStorage.setItem(SINK_KEY, deviceId); } catch {}
+  } catch (error) {
+    console.warn("Could not change sound output.", error);
+  } finally {
+    soundPicker.value = Array.from(soundPicker.options).some(({ value }) => value === speaker.sinkId) ? speaker.sinkId : "";
+    soundPicker.disabled = false;
+  }
+}
+
+function showCameraMessage(message, canStart = false) {
   cameraMessage.textContent = message;
-  cameraMessage.hidden = !message;
-  const canExpand = camera.source === "xiao" || !message;
-  expandIcon.hidden = !canExpand;
-  if (!canExpand) viewfinder.setAttribute("aria-pressed", "false");
-  viewfinder.setAttribute("aria-label", canExpand ? "Enlarge camera preview" : message);
-  flipCamera.hidden = camera.source !== "phone" || Boolean(message);
-  flipCamera.disabled = !mobileCamera && cameraDevice.options.length < 3;
+  cameraStart.hidden = !message;
+  cameraStart.disabled = !canStart;
+  viewfinder.classList.toggle("has-preview", !message);
+  flipCamera.hidden = !demo && camera?.source !== "phone";
+  flipCamera.disabled = demo || Boolean(message) || (!mobileCamera && cameraDevice.options.length < 3);
+}
+
+function showSentFrame(url, { flash = true, duration = 4_500 } = {}) {
+  clearTimeout(sentFrameTimer);
+  sentFrameImage.src = url;
+  sentFrame.hidden = false;
+  if (duration) sentFrameTimer = setTimeout(() => { sentFrame.hidden = true; }, duration);
+  if (flash && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    shutterFlash.getAnimations().forEach((animation) => animation.cancel());
+    shutterFlash.animate([{ opacity: .58 }, { opacity: 0 }], { duration: 180, easing: "ease-out" });
+  }
 }
 
 function stopTracks(stream) {
@@ -153,7 +282,7 @@ async function refreshCameraDevices() {
     ({ deviceId, label }, index) => new Option(label || "Camera " + (index + 1), deviceId)
   ));
   cameraDevice.hidden = preview?.source !== "phone" || cameras.length < 2;
-  flipCamera.disabled = !mobileCamera && cameras.length < 2;
+  flipCamera.disabled = video.hidden || (!mobileCamera && cameras.length < 2);
   if (cameraDeviceId && !cameras.some(({ deviceId }) => deviceId === cameraDeviceId)) {
     rememberCamera("");
     void updateCamera();
@@ -162,6 +291,7 @@ async function refreshCameraDevices() {
 }
 
 async function updateCamera(retry = false) {
+  if (demo) return;
   const source = document.querySelector('input[name="camera"]:checked').value;
   const usePhone = source === "phone" && phonePreviewRequested;
   const deviceId = usePhone ? cameraDeviceId : "";
@@ -185,7 +315,7 @@ async function updateCamera(retry = false) {
     return;
   }
   if (!usePhone) {
-    showCameraMessage("Tap to turn on camera");
+    showCameraMessage("Tap to turn on camera", true);
     return;
   }
 
@@ -224,7 +354,7 @@ async function updateCamera(retry = false) {
     }
     preview.failed = true;
     const blocked = error.name === "NotAllowedError" || error.name === "SecurityError";
-    showCameraMessage(blocked ? "Camera blocked. Allow it in your browser settings." : "Camera unavailable. Tap to retry.");
+    showCameraMessage(blocked ? "Camera blocked. Allow it in your browser settings." : "Camera unavailable. Tap to retry.", true);
   } finally {
     preview.pending = false;
   }
@@ -299,6 +429,8 @@ function sendUserMessage(call, content, prompt) {
   });
   const photo = content.find(({ type }) => type === ITEM.image);
   if (sent && photo) {
+    call.frameTime = performance.now();
+    showSentFrame(photo.image_url);
     void uploadLibraryImage({ image: photo.image_url, source: camera.source, kind: "look", prompt });
   }
   return sent;
@@ -309,35 +441,26 @@ function attachFrame(call, speechId) {
   if (performance.now() - call.frameTime < FRAME_INTERVAL_MS) return;
   const imageUrl = captureForChannel(call);
   if (imageUrl && sendUserMessage(call, [{ type: ITEM.image, image_url: imageUrl }])) {
-    call.frameTime = performance.now();
     if (speechId) call.speechFrames.add(speechId);
   }
 }
 
-function showConversation() {
-  chat.classList.remove("is-empty");
-  welcome.hidden = true;
-  suggestions.hidden = true;
-  transcriptPanel.hidden = false;
-  transcriptPanel.scrollTop = transcriptPanel.scrollHeight;
-}
-
-function clearTranscript(call) {
-  call?.lines.clear();
+function clearTranscript() {
   transcript.replaceChildren();
+  chatSheet.close();
   transcriptPanel.hidden = true;
-  chat.classList.add("is-empty");
-  welcome.hidden = false;
   suggestions.hidden = false;
 }
 
 function addTranscript(call, role, id, text, append = false) {
+  const followTranscript = chatSheet.open &&
+    chatSheetScroll.scrollHeight - chatSheetScroll.scrollTop - chatSheetScroll.clientHeight < 24;
   let line = call.lines.get(id);
   if (!line) {
     const row = document.createElement("li");
     row.dataset.role = role;
     const name = document.createElement("strong");
-    name.className = role === "user" ? "visually-hidden" : "speaker-label";
+    name.className = "speaker-label";
     name.textContent = role === "user" ? "You" : BRAND;
     line = document.createElement("p");
     row.append(name, line);
@@ -345,7 +468,9 @@ function addTranscript(call, role, id, text, append = false) {
     call.lines.set(id, line);
   }
   line.textContent = append ? line.textContent + text : text;
-  showConversation();
+  suggestions.hidden = true;
+  transcriptPanel.hidden = false;
+  if (followTranscript) chatSheetScroll.scrollTop = chatSheetScroll.scrollHeight;
 }
 
 function retryPrompt(call, delay) {
@@ -354,7 +479,7 @@ function retryPrompt(call, delay) {
 }
 
 function dispatchPrompts(call) {
-  if (currentCall !== call || !call.ready || call.responseId || call.waitingForResponse || call.toolBatches || call.hearingSpeech) return;
+  if (currentCall !== call || !call.ready || call.responseId || call.waitingForResponse || call.runningTools || call.hearingSpeech) return;
   if (call.toolFollowUp) {
     call.toolFollowUp = false;
     requestResponse(call);
@@ -394,7 +519,6 @@ function dispatchPrompts(call) {
   if (prompt.text) content.push({ type: ITEM.text, text: prompt.text });
   if (imageUrl) content.push({ type: ITEM.image, image_url: imageUrl });
   if (content.length && !sendUserMessage(call, content, prompt.text || (prompt.requireFrame ? "Look" : undefined))) return;
-  if (imageUrl) call.frameTime = performance.now();
   if (prompt.text) {
     addTranscript(call, "user", Symbol("prompt"), prompt.text);
     recordTurn(call.history, "user", prompt.text);
@@ -408,10 +532,12 @@ function requestResponse(call, response) {
 }
 
 function queuePrompt(prompt) {
+  if (demo) return;
   if (!currentCall) {
     void startCall(prompt);
     return;
   }
+  if (!audioUnlock.hidden || (speaker.srcObject && speaker.paused)) playSpeaker(currentCall);
   currentCall.prompts.push(prompt);
   dispatchPrompts(currentCall);
 }
@@ -437,7 +563,9 @@ function renderMemories() {
   scrapbook.replaceChildren();
   scrapbookEmpty.hidden = memories.length > 0;
   for (const entry of memories) {
-    const card = document.createElement("li");
+    const item = document.createElement("li");
+    const card = document.createElement("figure");
+    card.className = "memory-card";
     const photo = document.createElement("img");
     photo.src = entry.image;
     photo.alt = entry.caption;
@@ -452,8 +580,11 @@ function renderMemories() {
       dateStyle: "medium",
       timeStyle: "short",
     });
-    card.append(photo, label, caption, time);
-    scrapbook.append(card);
+    const details = document.createElement("figcaption");
+    details.append(label, caption, time);
+    card.append(photo, details);
+    item.append(card);
+    scrapbook.append(item);
   }
 }
 
@@ -535,7 +666,6 @@ async function finishResponse(call, response) {
     if (!call.responseId && !call.waitingForResponse) requestResponse(call);
     return;
   }
-  if (call.queuedLook && !call.runningTools) askForLook(call);
 }
 
 async function handleEvent(call, event) {
@@ -543,6 +673,7 @@ async function handleEvent(call, event) {
     case EVENT.sessionCreated:
       break;
     case EVENT.speechStarted:
+      call.hearingSpeech = true;
       setStatus("Listening…");
       try {
         attachFrame(call, event.item_id);
@@ -551,6 +682,7 @@ async function handleEvent(call, event) {
       }
       break;
     case EVENT.speechStopped:
+      call.hearingSpeech = false;
       setStatus("Thinking…");
       break;
     case EVENT.userDelta:
@@ -571,10 +703,12 @@ async function handleEvent(call, event) {
       recordTurn(call.history, "assistant", event.transcript);
       break;
     case EVENT.playbackStarted:
+      status.dataset.speaking = "true";
       setStatus("Sidekick is speaking…");
       break;
     case EVENT.playbackStopped:
     case EVENT.playbackCleared:
+      status.dataset.speaking = "false";
       if (status.dataset.state === "live") setStatus("Listening");
       break;
     case EVENT.responseCreated:
@@ -601,12 +735,16 @@ function stopCall(message = "Stopped", state = "idle") {
   currentCall = null;
   call.abort.abort();
   clearTimeout(call.connectionTimer);
+  clearTimeout(call.promptTimer);
   call.channel?.close();
   call.peer?.close();
   stopTracks(call.mic);
+  speaker.pause();
   speaker.srcObject = null;
+  audioUnlock.hidden = true;
+  status.dataset.speaking = "false";
   setCallActive(false);
-  lookButton.disabled = true;
+  renderHistory();
   setStatus(message, state);
 }
 
@@ -627,7 +765,7 @@ async function startCall(initialPrompt) {
     return;
   }
 
-  const voice = voicePicker.value;
+  const sessionOptions = { voice: selectedVoice(), model: TIERS[selectedTier()], language: selectedLanguage() };
   const call = {
     abort: new AbortController(),
     frameTime: -Infinity,
@@ -639,6 +777,7 @@ async function startCall(initialPrompt) {
   currentCall = call;
   setCallActive(true);
   setStatus("Connecting…", "connecting");
+  playSpeaker(call);
 
   try {
     const micRequest = navigator.mediaDevices.getUserMedia({ audio: true });
@@ -649,6 +788,7 @@ async function startCall(initialPrompt) {
       return;
     }
     call.mic = mic;
+    void refreshSoundOutputs();
     call.connectionTimer = setTimeout(() => {
       if (currentCall === call) stopCall("Connection timed out. Tap Start to retry.", "error");
     }, 25_000);
@@ -657,7 +797,7 @@ async function startCall(initialPrompt) {
     const session = await fetch(API.session, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ voice }),
+      body: JSON.stringify(sessionOptions),
       signal,
     });
     const { value, error } = await session.json();
@@ -669,9 +809,7 @@ async function startCall(initialPrompt) {
     peer.ontrack = ({ streams, track }) => {
       if (currentCall !== call) return;
       speaker.srcObject = streams[0] || new MediaStream([track]);
-      speaker.play().catch(() => {
-        if (currentCall === call) setStatus("Tap Look to enable Sidekick's audio.", "error");
-      });
+      playSpeaker(call);
     };
     peer.onconnectionstatechange = () => {
       if (currentCall !== call) return;
@@ -686,7 +824,6 @@ async function startCall(initialPrompt) {
     channel.onopen = () => {
       if (currentCall !== call) return;
       clearTimeout(call.connectionTimer);
-      lookButton.disabled = false;
       setStatus("Listening");
       call.ready = true;
       dispatchPrompts(call);
@@ -731,18 +868,19 @@ callButton.addEventListener("click", () => {
   else void startCall();
 });
 lookButton.addEventListener("click", () => {
-  if (!currentCall) return;
-  if (speaker.srcObject && speaker.paused) speaker.play().catch(console.warn);
-  askForLook(currentCall);
-});
-viewfinder.addEventListener("click", () => {
-  if (camera?.source === "phone" && (video.hidden || camera.pending)) {
-    phonePreviewRequested = true;
-    void updateCamera(true);
+  if (demo) {
+    showSentFrame(demoCamera.src, { duration: 0 });
     return;
   }
-  const enlarged = viewfinder.getAttribute("aria-pressed") === "true";
-  viewfinder.setAttribute("aria-pressed", String(!enlarged));
+  queuePrompt({ requireFrame: true });
+});
+audioUnlock.addEventListener("click", () => {
+  if (currentCall) playSpeaker(currentCall);
+});
+soundPicker.addEventListener("change", () => void selectSoundOutput(soundPicker.value));
+cameraStart.addEventListener("click", () => {
+  phonePreviewRequested = true;
+  void updateCamera(true);
 });
 cameraInputs.forEach((input) => input.addEventListener("change", () => updateCamera()));
 cameraDevice.addEventListener("change", () => {
@@ -768,6 +906,7 @@ flipCamera.addEventListener("click", () => {
   void updateCamera();
 });
 navigator.mediaDevices?.addEventListener("devicechange", refreshCameraDevices);
+navigator.mediaDevices?.addEventListener("devicechange", refreshSoundOutputs);
 window.addEventListener("pagehide", () => {
   stopCall();
   clearTimeout(camera?.timer);
@@ -810,60 +949,87 @@ function recordTurn(session, role, text) {
 
 function renderHistory() {
   const items = sessions.filter((session) => session.turns.length);
+  const expanded = new Set(Array.from(historyList.querySelectorAll("details[open]"), (entry) => entry.dataset.session));
   historyEmpty.hidden = items.length > 0;
   historyList.replaceChildren(...items.map((session) => {
     const row = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "history-item";
-    const live = currentCall?.history === session ? " · Live" : "";
-    button.textContent = (session.title || "Conversation") + live;
+    row.className = "history-entry";
+    const entry = document.createElement("details");
+    entry.dataset.session = session.id;
+    entry.open = expanded.has(session.id);
+    const summary = document.createElement("summary");
+    const title = document.createElement("strong");
+    title.textContent = session.title || "Conversation";
+    summary.append(title);
+    if (currentCall?.history === session) {
+      const live = document.createElement("span");
+      live.className = "history-live";
+      live.textContent = "Live";
+      summary.append(live);
+    }
     const meta = document.createElement("small");
+    meta.className = "history-meta";
     meta.textContent = new Date(session.startedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + " · " + session.turns.length + " turns";
-    const detail = document.createElement("ol");
-    detail.className = "history-detail";
-    detail.hidden = true;
-    detail.append(...session.turns.map((turn) => {
+    summary.append(meta);
+    const turns = document.createElement("ol");
+    turns.className = "history-turns";
+    turns.append(...session.turns.map((turn) => {
       const line = document.createElement("li");
       line.textContent = (turn.role === "user" ? "You: " : BRAND + ": ") + turn.text;
       return line;
     }));
-    button.addEventListener("click", () => { detail.hidden = !detail.hidden; });
+    entry.append(summary, turns);
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "history-delete";
+    remove.className = "icon history-delete";
     remove.setAttribute("aria-label", "Delete conversation");
     remove.textContent = "×";
     remove.addEventListener("click", () => {
       sessions = sessions.filter((item) => item !== session);
       saveHistory();
     });
-    row.append(button, remove, meta, detail);
+    row.append(entry, remove);
     return row;
   }));
 }
 
-function askForLook(call) {
-  call.queuedLook = false;
-  call.prompts.push({ requireFrame: true });
-  dispatchPrompts(call);
-}
-
 function setSidebar(open) {
+  const wasOpen = sidebar.classList.contains("is-open");
+  open = open && !desktop.matches;
   sidebar.classList.toggle("is-open", open);
   backdrop.hidden = !open;
+  chat.inert = library.inert = open;
   openSidebar.setAttribute("aria-expanded", String(open));
   libraryMenu.setAttribute("aria-expanded", String(open));
+  if (open) requestAnimationFrame(() => {
+    if (sidebar.classList.contains("is-open")) closeSidebar.focus();
+  });
+  else if (wasOpen && !desktop.matches) (chat.hidden ? libraryMenu : openSidebar).focus();
 }
 
-openSidebar?.addEventListener("click", () => setSidebar(true));
-closeSidebar?.addEventListener("click", () => setSidebar(false));
-backdrop?.addEventListener("click", () => setSidebar(false));
-newChat?.addEventListener("click", () => {
+openSidebar.addEventListener("click", () => setSidebar(true));
+closeSidebar.addEventListener("click", () => setSidebar(false));
+backdrop.addEventListener("click", () => setSidebar(false));
+desktop.addEventListener("change", ({ matches }) => {
+  if (matches) setSidebar(false);
+});
+sidebar.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") setSidebar(false);
+});
+newChat.addEventListener("click", () => {
   if (location.hash === "#library") location.hash = "chat";
-  clearTranscript(currentCall);
-  if (currentCall) currentCall.history = newSession();
+  stopCall();
+  clearTranscript();
+  setStatus(demo ? "Demo preview" : "Ready", demo ? "live" : "idle");
   setSidebar(false);
+});
+fullChat.addEventListener("click", () => {
+  chatSheetScroll.append(transcript);
+  chatSheet.showModal();
+  chatSheetScroll.scrollTop = chatSheetScroll.scrollHeight;
+});
+chatSheet.addEventListener("close", () => {
+  transcriptPanel.append(transcript);
 });
 suggestions.querySelectorAll("button[data-prompt]").forEach((button) => {
   button.addEventListener("click", () => queuePrompt({ text: button.dataset.prompt }));
@@ -871,7 +1037,7 @@ suggestions.querySelectorAll("button[data-prompt]").forEach((button) => {
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
   const text = message.value.trim();
-  if (!text) return;
+  if (!text || demo) return;
   message.value = "";
   queuePrompt({ text });
 });
@@ -879,5 +1045,22 @@ composer.addEventListener("submit", (event) => {
 setupLibrary({ chat, setSidebar });
 
 void updateCamera();
+void refreshSoundOutputs();
 renderMemories();
 renderHistory();
+
+if (demo) {
+  demoCamera.src = "demo-viewfinder.jpg";
+  demoCamera.hidden = false;
+  showCameraMessage("");
+  setStatus("Demo preview");
+  document.querySelector("#sent-frame-label").textContent = "Sample frame";
+  showSentFrame(demoCamera.src, { flash: false, duration: 0 });
+  cameraInputs.forEach((input) => { input.disabled = true; });
+  callButton.disabled = true;
+
+  const sample = { lines: new Map() };
+  addTranscript(sample, "assistant", "greeting", "What would you like to show me?");
+  addTranscript(sample, "user", "question", "How much is the chicken rice?");
+  addTranscript(sample, "assistant", "answer", "It’s $4.50. Want me to read the rest of the menu?");
+}
