@@ -92,8 +92,6 @@ const cameraDevice = document.querySelector("#camera-device");
 const viewfinder = document.querySelector("#viewfinder");
 const flipCamera = document.querySelector("#flip-camera");
 const shutterFlash = document.querySelector("#shutter-flash");
-const sentFrame = document.querySelector("#sent-frame");
-const sentFrameImage = document.querySelector("#sent-frame-image");
 const speaker = document.querySelector("#speaker");
 const audioUnlock = document.querySelector("#audio-unlock");
 const soundOutput = document.querySelector("#sound-output");
@@ -138,7 +136,6 @@ let cameraAccessGranted = false;
 let cameraDeviceId = "";
 let preferredFacing = "";
 let preferredSink = "";
-let sentFrameTimer;
 let captionTimer;
 const visibleCaptions = new Map();
 const pendingCaptions = [];
@@ -285,15 +282,10 @@ function showCameraMessage(message, canStart = false) {
   flipCamera.disabled = demo || Boolean(message) || (!mobileCamera && cameraDevice.options.length < 3);
 }
 
-function showSentFrame(url, { flash = true, duration = 4_500 } = {}) {
-  clearTimeout(sentFrameTimer);
-  sentFrameImage.src = url;
-  sentFrame.hidden = false;
-  if (duration) sentFrameTimer = setTimeout(() => { sentFrame.hidden = true; }, duration);
-  if (flash && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    shutterFlash.getAnimations().forEach((animation) => animation.cancel());
-    shutterFlash.animate([{ opacity: .58 }, { opacity: 0 }], { duration: 180, easing: "ease-out" });
-  }
+function flashShutter() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  shutterFlash.getAnimations().forEach((animation) => animation.cancel());
+  shutterFlash.animate([{ opacity: .26 }, { opacity: 0 }], { duration: 140, easing: "ease-out" });
 }
 
 function stopTracks(stream) {
@@ -357,7 +349,6 @@ async function updateCamera(retry = false) {
     return;
   }
   if (!usePhone) {
-    sentFrame.hidden = true;
     showCameraMessage("");
     return;
   }
@@ -470,7 +461,7 @@ function sendUserMessage(call, content, prompt) {
   const photo = content.find(({ type }) => type === ITEM.image);
   if (sent && photo) {
     call.frameTime = performance.now();
-    showSentFrame(photo.image_url);
+    flashShutter();
     void uploadLibraryImage({ image: photo.image_url, source: camera.source, kind: "look", prompt });
   }
   return sent;
@@ -1057,7 +1048,7 @@ window.addEventListener("blur", () => endTalking(false));
 
 lookButton.addEventListener("click", () => {
   if (demo) {
-    showSentFrame(demoCamera.src, { duration: 0 });
+    flashShutter();
     return;
   }
   startCamera();
@@ -1324,8 +1315,6 @@ if (demo) {
   demoCamera.hidden = false;
   showCameraMessage("");
   setStatus("Demo preview");
-  document.querySelector("#sent-frame-label").textContent = "Sample frame";
-  showSentFrame(demoCamera.src, { flash: false, duration: 0 });
   cameraInputs.forEach((input) => { input.disabled = true; });
   callButton.disabled = true;
 

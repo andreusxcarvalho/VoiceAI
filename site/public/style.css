@@ -283,21 +283,6 @@ h1, h2, h3, p { margin: 0; }
 .status[data-speaking="true"]::before { border-radius: 2px; background: var(--mint); box-shadow: -.25rem 0 0 -.06rem var(--mint), .25rem 0 0 -.06rem var(--mint); animation: speaking .6s ease-in-out alternate infinite; }
 @keyframes speaking { to { transform: scaleY(2.3); } }
 
-.sent-frame {
-  position: absolute;
-  top: calc(100% + .8rem);
-  right: max(1.25rem, env(safe-area-inset-right));
-  width: clamp(5.65rem, 9vw, 7rem);
-  margin: 0;
-  padding: .23rem;
-  border: 1px solid var(--overlay-line);
-  border-radius: .7rem;
-  background: var(--overlay);
-  text-align: center;
-}
-.sent-frame img { display: block; width: 100%; height: clamp(3.5rem, 6vw, 5rem); border-radius: .43rem; background: var(--bg); object-fit: contain; }
-.sent-frame figcaption { padding: .2rem .1rem .05rem; color: var(--ink); font-size: .66rem; font-weight: 650; }
-
 .stage {
   display: flex;
   width: min(calc(100% - max(2rem, env(safe-area-inset-left) + env(safe-area-inset-right))), 37rem);
@@ -569,7 +554,6 @@ h1, h2, h3, p { margin: 0; }
   .voice-mode .camera-controls { grid-area: controls; justify-content: center; }
   .camera-device { max-width: min(8rem, 100%); }
   #demo-camera { object-position: 53% 42%; }
-  .sent-frame { right: max(.9rem, env(safe-area-inset-right)); }
 }
 
 @media (max-width: 699px) {
