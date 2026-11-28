@@ -16,6 +16,10 @@ Fifty seconds from the hackathon floor. The laptop is running Sidekick. The came
 
 [Open the demo video](docs/demo.mp4)
 
+The clip-on camera is a Seeed XIAO ESP32-S3 Sense on a power bank. It posts a photo to the laptop every two seconds, and that photo is what Sidekick sees.
+
+![XIAO ESP32-S3 Sense clipped to a power bank](docs/xiao.jpg)
+
 ## Talk
 
 Voice is the home screen. Tap the orb or the mic and Sidekick talks back through OpenAI Realtime over WebRTC. Typed messages are spoken too.
@@ -124,4 +128,4 @@ The owner prompt for Create lives in [server/prompts/create-system.md](server/pr
 - `site/` is the same app packaged for ChatGPT Sites.
 - `firmware/xiao_esp32s3/` is the camera sketch.
 - `docs/demo-script.md` is the two-minute stage script.
-- `docs/demo.mp4` is the clip at the top of this page.
+- `docs/demo.mp4` is the clip at the top of this page. `docs/xiao.jpg` is the camera photo.
