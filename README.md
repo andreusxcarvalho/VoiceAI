@@ -5,9 +5,55 @@ Sidekick sees what you see. It's a hands-free personal assistant that's always b
 Built for the AI Voice Hackathon, Singapore, 28 Nov 2026 (OpenAI track and Best Real World Impact).
 
 - Live Site: https://jalan-voice-sg.garfield007.chatgpt.site
-- Voice: OpenAI Realtime (`gpt-realtime-2.1-mini`, or `gpt-realtime-2.1` under Configure → Model) over WebRTC
+- Voice: OpenAI Realtime (`gpt-realtime-2.1-mini` by default, set with `OPENAI_REALTIME_MODEL`) over WebRTC
 - Vision: camera stills sent as `input_image` in the same voice session
 - Tools: `get_weather` (NEA two-hour forecast, data.gov.sg) and `save_memory` (scrapbook)
+
+## What it does today
+
+**Talk and look**
+- Live voice conversation with OpenAI Realtime over WebRTC. It's hands-free: the server detects when you start and stop talking, and you can interrupt Sidekick mid-answer.
+- The voice is `marin`. Speech is transcribed with `gpt-4o-mini-transcribe` so both sides show in the chat.
+- Every time you start speaking, the app grabs a 640px JPEG from the active camera and sends it as an image, at most one frame every 1.5 seconds.
+- Tap the mic with nothing else and Sidekick greets you: "What would you like to show me?"
+- Replies follow your language (English, Mandarin, Malay, Tamil, Singlish-friendly) and stay under 3 sentences.
+
+**Home screen (dark, phone-first)**
+- "What do you want to show me?" with the tagline "Sees what you see. Your personal assistant, always by your side."
+- Three quick buttons. Each one starts the camera and voice, sends its question with a photo, and Sidekick answers:
+  - A landmark: "What am I looking at? Tell me its story."
+  - A menu or sign: "Read this aloud and translate it for me."
+  - Plan my next stop: "Check the weather here and suggest where to go next."
+- Typing bar: **+** sends the current camera view, the text box sends a typed question with a photo, and the mic starts or stops voice.
+- Status label: Ready, Connecting, Listening, Thinking, Sidekick is speaking, or the error.
+- Small live camera tile (tap to enlarge) and a Phone camera / XIAO camera switch.
+
+**Tools**
+- `get_weather(area)`: the live NEA two-hour forecast for a Singapore area. Matching ignores case and falls back to the nearest match.
+- `save_memory(label, caption)`: snapshots the current frame into a polaroid card (photo, label, caption, time) in the Scrapbook.
+
+**Side menu**
+- History: every conversation is saved after each turn (browser storage, last 30). The live one is marked "Live". Tap to read it again, or × to delete it.
+- New conversation clears the chat.
+- Scrapbook: your saved photo cards (browser storage, last 20).
+- On a phone it slides in from the menu button. On a laptop it stays open on the left.
+
+**Cameras**
+- Phone: the rear camera through the browser.
+- XIAO ESP32-S3 Sense: the board posts a JPEG to the server every 2 seconds, and the page shows the latest frame and uses it for questions.
+
+**Audio**
+- Sidekick's voice plays through whatever the phone uses for audio, so connected earbuds or headphones get it. Connect them before you tap the mic.
+
+**Server endpoints**
+- `POST /session`: mints an ephemeral Realtime key (retries with `gpt-realtime-2.1` if the default model is rejected). Without a key it returns `OPENAI_API_KEY not set`.
+- `GET /weather?area=`: the NEA forecast as `{area, forecast, valid, matched}`.
+- `POST /frame` (raw `image/jpeg`), `GET /frame.jpg`, `GET /frame/status`: the XIAO frame relay.
+
+**Not built yet**
+- A Configure sheet to pick voice, model and language. The voice is fixed to `marin` and the model is set by `OPENAI_REALTIME_MODEL`.
+- Bottom tabs (Home / Scrapbook / Camera).
+- A mute button. The mic button starts and stops the whole session.
 
 ## Run it locally
 
@@ -43,4 +89,4 @@ On the ChatGPT Site, set `OPENAI_API_KEY` as a secret in the Site's settings.
 
 ## XIAO camera
 
-Follow the [firmware setup](firmware/xiao_esp32s3/README.md), then pick **Camera → XIAO** in Configure. The board and the laptop must be on the same 2.4 GHz hotspot.
+Follow the [firmware setup](firmware/xiao_esp32s3/README.md), then tap **XIAO camera** at the top of the page. The board and the laptop must be on the same 2.4 GHz hotspot.
