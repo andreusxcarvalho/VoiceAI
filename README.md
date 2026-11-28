@@ -4,7 +4,7 @@ Sidekick sees what you see. It's a hands-free personal assistant that's always b
 
 Built for the AI Voice Hackathon, Singapore, 28 Nov 2026 (OpenAI track and Best Real World Impact).
 
-- Live Site: https://jalan-voice-sg.garfield007.chatgpt.site
+- Live Site: https://sidekick.garfield007.chatgpt.site
 - Voice: OpenAI Realtime (`gpt-realtime-2.1-mini` by default, set with `OPENAI_REALTIME_MODEL`) over WebRTC
 - Vision: camera stills sent as `input_image` in the same voice session
 - Tools: `get_weather` (NEA two-hour forecast, data.gov.sg) and `save_memory` (scrapbook)
@@ -77,7 +77,7 @@ Phone browsers need HTTPS for the mic and camera. Run `npx localtunnel --port 30
 | `OPENAI_REALTIME_MODEL` | no | `gpt-realtime-2.1-mini` |
 | `PORT` | no | `3000` |
 
-On the ChatGPT Site, set `OPENAI_API_KEY` as a secret in the Site's settings.
+On the ChatGPT Site: ChatGPT Sites → Sidekick → More actions (•••) → Settings → Environment variables → Add variable `OPENAI_API_KEY`, mark it secret, then republish.
 
 ## Layout
 
