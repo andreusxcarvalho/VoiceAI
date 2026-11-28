@@ -485,7 +485,7 @@ h1, h2, h3, p { margin: 0; }
 .viewer-header a:hover { background: var(--surface); }
 .viewer-header button { font-size: 1.5rem; }
 .viewer-image { position: relative; display: grid; min-height: 0; place-items: center; padding: .7rem; background: var(--surface); }
-.viewer-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer-image img, .viewer-image video { max-width: 100%; max-height: 100%; object-fit: contain; }
 .viewer-image button { position: absolute; top: 50%; background: var(--sidebar); font-size: 1.55rem; transform: translateY(-50%); }
 .viewer-image button:hover { background: var(--raised); }
 .viewer-image button:disabled { visibility: hidden; }

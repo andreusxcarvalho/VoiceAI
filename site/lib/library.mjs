@@ -3,9 +3,11 @@ const JPEG_PREFIX = "data:image/jpeg;base64,";
 const MAX_BASE64_LENGTH = Math.ceil(MAX_JPEG_BYTES / 3) * 4;
 export const LIBRARY_BODY_LIMIT = MAX_BASE64_LENGTH + 80_000;
 export const LIBRARY_PAGE_SIZE = 40;
+export const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
+export const VIDEO_TYPES = new Set(["video/webm", "video/mp4"]);
 export const LIBRARY_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
-/** @typedef {{ id: string, createdAt: string, source: "phone" | "xiao", kind: "look" | "memory", label?: string | null, caption?: string | null, prompt?: string | null }} LibraryRecord */
+/** @typedef {{ id: string, createdAt: string, source: "phone" | "xiao", kind: "look" | "memory" | "recap", video?: string, label?: string | null, caption?: string | null, prompt?: string | null }} LibraryRecord */
 
 /** @param {unknown} body */
 export function parseLibraryUpload(body) {
@@ -13,7 +15,7 @@ export function parseLibraryUpload(body) {
     return { error: "Image, kind, and source are required.", status: 400 };
   }
   const { image, kind, source } = body;
-  if ((kind !== "look" && kind !== "memory") || (source !== "phone" && source !== "xiao")) {
+  if ((kind !== "look" && kind !== "memory" && kind !== "recap") || (source !== "phone" && source !== "xiao")) {
     return { error: "Invalid image kind or source.", status: 400 };
   }
   const invalidJpeg = { error: "A valid JPEG data URL is required.", status: 400 };
@@ -63,6 +65,7 @@ export function libraryPage(records) {
       ...(caption && { caption }),
       ...(prompt && { prompt }),
       url: "/library/" + record.id + ".jpg",
+      ...(record.video && { videoUrl: "/library/" + record.id + ".video" }),
     })),
     nextCursor: last && records.length > LIBRARY_PAGE_SIZE ? last.createdAt + "," + last.id : null,
   };

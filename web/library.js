@@ -111,7 +111,18 @@ export function setupLibrary({ chat, setSidebar }) {
     const entry = view?.items[index];
     if (!entry) return;
     viewerIndex = index;
-    const kind = entry.kind === "memory" ? "Memory" : "Look";
+    const kind = entry.kind === "memory" ? "Memory" : entry.kind === "recap" ? "Recap" : "Look";
+    let clip = photo.parentElement.querySelector("video");
+    if (entry.videoUrl) {
+      clip ??= Object.assign(document.createElement("video"), { controls: true, playsInline: true });
+      clip.className = photo.className;
+      clip.poster = entry.url;
+      clip.src = entry.videoUrl;
+      photo.after(clip);
+    } else {
+      clip?.remove();
+    }
+    photo.hidden = Boolean(entry.videoUrl);
     title.textContent = entry.label || kind;
     photo.src = entry.url;
     photo.alt = entry.label || "Camera image";
@@ -119,8 +130,8 @@ export function setupLibrary({ chat, setSidebar }) {
     const description = entry.caption || entry.prompt;
     caption.hidden = !description;
     caption.textContent = description || "";
-    download.href = entry.url;
-    download.download = entry.id + ".jpg";
+    download.href = entry.videoUrl || entry.url;
+    download.download = entry.id + (entry.videoUrl ? ".webm" : ".jpg");
     previous.disabled = index === 0;
     next.disabled = index + 1 >= view.items.length && view.cursor === null;
   }
