@@ -18,6 +18,9 @@
 .create h1 { font: 700 clamp(2.8rem, 10vw, 4rem)/1 Georgia, serif; letter-spacing: -.075em; }
 .create h1 span { color: var(--coral); }
 .studio-header p { margin-top: .35rem; color: var(--muted); font-size: .9rem; }
+.header-actions { display: flex; justify-content: space-between; align-items: center; }
+.create #voice-toggle { padding-inline: .5rem; }
+.create #mic[aria-pressed="true"] { border-color: var(--coral); color: var(--coral); }
 .create h2 { font-size: 1.15rem; line-height: 1.25; }
 .create h2[tabindex="-1"]:focus { outline: none; }
 .create a:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
@@ -126,6 +129,7 @@ a.back { margin: 0 0 .15rem; padding-inline: 0; border: 0; background: transpare
 .chips span { display: grid; min-height: 44px; place-items: center; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; }
 .chips input:checked + span { border-color: var(--mint); background: var(--green); }
 .chips input:focus-visible + span { outline: 2px solid var(--mint); outline-offset: 2px; }
+#quality-hint { margin-top: .45rem; color: var(--muted); font-size: .8rem; }
 
 .notice { margin: .65rem 0; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); color: var(--muted); font-size: .8rem; }
 .notice.error { border-color: var(--error-line); color: var(--error-ink); }

@@ -3,17 +3,104 @@ import { renderStorybook } from "./makers/storybook.js";
 import { makeVideo } from "./makers/video.js";
 
 const MAX_FILES = 20;
+const VOICE_KEY = "sidekick.create.voice";
+const FIRST_QUESTION = "Lovely! What would you like to make? A collage, a storybook for kids, or a video for socials?";
+const FOLLOW_UP_QUESTIONS = {
+  collage: "Which layout would you like? Grid, polaroid, or mosaic?",
+  story: "What's your child's name, and what language should I use for the story?",
+  video: "What format would you like? A reel, square, or wide video?",
+};
+const SPEECH_LANGUAGES = { English: "en-SG", 中文: "zh-SG", Melayu: "ms-SG", தமிழ்: "ta-SG" };
 const byId = (id) => document.getElementById(id);
 const options = [...document.querySelectorAll("[data-kind]")];
 const dropZone = byId("drop-zone");
 const fileInput = byId("files");
 const followUp = byId("follow-up");
+const intent = byId("intent");
+const intentText = byId("intent-text");
+const voiceToggle = byId("voice-toggle");
+const mic = byId("mic");
 const preview = byId("result-preview");
 const download = byId("download");
 const uploads = [];
 let kind;
 let screen = "edit";
 let resultUrl;
+let voiceEnabled = true;
+let voiceQueue = Promise.resolve();
+let voiceSession = new AbortController();
+let audioContext;
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const recognition = Recognition ? new Recognition() : null;
+let listening = false;
+const narrationAvailable = request("status").then(({ elevenlabs }) => elevenlabs).catch(() => false);
+
+try { voiceEnabled = localStorage.getItem(VOICE_KEY) !== "off"; } catch {}
+
+function updateVoiceToggle() {
+  voiceToggle.setAttribute("aria-pressed", voiceEnabled);
+  voiceToggle.textContent = voiceEnabled ? "🔊" : "🔇";
+}
+
+function unlockVoice() {
+  if (!voiceEnabled || !window.AudioContext) return;
+  audioContext ??= new AudioContext();
+  if (audioContext.state !== "running") audioContext.resume().catch(() => {});
+}
+
+function stopVoice() {
+  voiceSession.abort();
+  voiceSession = new AbortController();
+  voiceQueue = Promise.resolve();
+}
+
+function speak(text) {
+  if (!voiceEnabled || listening) return;
+  const { signal } = voiceSession;
+  voiceQueue = voiceQueue.then(async () => {
+    if (signal.aborted) return;
+    if (await narrationAvailable && audioContext?.state === "running" && !signal.aborted) {
+      try {
+        const blob = await request("narrate", { text }, true, signal);
+        const buffer = await audioContext.decodeAudioData(await blob.arrayBuffer());
+        if (signal.aborted) return;
+        if (audioContext.state !== "running") throw new Error("Audio is suspended");
+        await new Promise((resolve) => {
+          const source = audioContext.createBufferSource();
+          source.buffer = buffer;
+          source.connect(audioContext.destination);
+          const stop = () => source.stop();
+          source.onended = () => {
+            signal.removeEventListener("abort", stop);
+            source.disconnect();
+            resolve();
+          };
+          source.start();
+          signal.addEventListener("abort", stop, { once: true });
+        });
+        return;
+      } catch {
+        // Browser speech is also available when the MP3 cannot play.
+      }
+    }
+    if (signal.aborted || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    await new Promise((resolve) => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-SG";
+      const finish = () => {
+        signal.removeEventListener("abort", stop);
+        resolve();
+      };
+      const stop = () => {
+        window.speechSynthesis.cancel();
+        finish();
+      };
+      utterance.onend = utterance.onerror = finish;
+      signal.addEventListener("abort", stop, { once: true });
+      window.speechSynthesis.speak(utterance);
+    });
+  }).catch(() => {});
+}
 
 function notice(id, message = "") {
   const element = byId(id);
@@ -41,8 +128,16 @@ function selectKind(value) {
     byId(`${button.dataset.kind}-settings`).hidden = !selected;
   });
   followUp.hidden = !kind;
+  byId("quality-settings").hidden = kind !== "story" && kind !== "video";
+  intentText.placeholder = kind === "story" ? "Or tell Sidekick your child’s name…" :
+    kind ? "Or tell Sidekick your choice…" : "Or tell Sidekick what you want…";
   notice("intent-error");
   notice("build-error");
+  stopVoice();
+  if (kind) {
+    unlockVoice();
+    speak(FOLLOW_UP_QUESTIONS[kind]);
+  }
 }
 
 function mediaReady(media, event, start) {
@@ -100,6 +195,8 @@ async function makePreview(file) {
 
 function addFiles(files) {
   if (screen !== "edit") return;
+  const firstUpload = !uploads.length;
+  unlockVoice();
   const media = [...files].filter(({ type }) => /^(image|video)\//.test(type));
   const available = MAX_FILES - uploads.length;
   const messages = [];
@@ -154,13 +251,15 @@ function addFiles(files) {
     });
   }
   updateScreen();
+  if (firstUpload && uploads.length) speak(FIRST_QUESTION);
 }
 
-async function request(endpoint, body, blob = false) {
+async function request(endpoint, body, blob = false, signal) {
   const response = await fetch(`../api/create/${endpoint}`, body && {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!response.ok) {
     const details = await response.json().catch(() => null);
@@ -171,6 +270,7 @@ async function request(endpoint, body, blob = false) {
 
 function setProgress(message) {
   byId("progress-text").textContent = message;
+  speak(message);
 }
 
 async function narrate(text, container = preview) {
@@ -235,6 +335,9 @@ async function build(settings) {
   if (screen !== "edit" || !kind || !uploads.length) return;
   notice("build-error");
   notice("narration-error");
+  if (listening) recognition.abort();
+  unlockVoice();
+  stopVoice();
   screen = "build";
   setProgress("Preparing your photos and videos…");
   updateScreen();
@@ -242,6 +345,7 @@ async function build(settings) {
 
   try {
     let blob, filename, title, media;
+    const quality = settings.get("quality");
     const files = uploads.map(({ file }) => file);
     const images = await Promise.all(uploads.map(({ poster }) => poster));
     const unreadable = images.indexOf(null);
@@ -260,26 +364,30 @@ async function build(settings) {
       media = new Image();
       media.alt = "Your photos arranged as a collage";
     } else if (kind === "story") {
-      setProgress("Writing the story…");
+      setProgress("Thinking up your story…");
       const childName = settings.get("childName").trim();
       const story = await request("story", {
         images,
         audience: "kids",
         childName: childName || undefined,
         language: settings.get("language"),
+        quality,
       });
       const storyContainer = document.createElement("div");
       preview.append(storyContainer);
       renderStorybook(storyContainer, story, images, {
-        narrate: async (text) => await narrate(text, storyContainer) || silentAudio(),
+        narrate: async (text) => {
+          stopVoice();
+          return await narrate(text, storyContainer) || silentAudio();
+        },
       });
       blob = storyDownload(story, images);
       filename = "sidekick-storybook.html";
       title = "Your storybook";
     } else {
       setProgress("Writing your video script…");
-      const { script, captions } = await request("script", { images, style: "social" });
-      setProgress("Recording narration with ElevenLabs…");
+      const { script, captions } = await request("script", { images, style: "social", quality });
+      setProgress("Recording your voiceover…");
       const narrationAudio = await narrate(script);
       setProgress("Rendering video…");
       blob = await makeVideo(files, { narrationAudio, captions, aspect: settings.get("aspect") });
@@ -301,7 +409,9 @@ async function build(settings) {
     screen = "result";
     updateScreen();
     byId("result-title").focus();
+    speak(kind === "story" ? "Your storybook is ready. Use the read-aloud button to hear it." : `${title} is ready.`);
   } catch (error) {
+    stopVoice();
     clearResult();
     screen = "edit";
     notice("build-error", error.message || "Could not make your project. Try again.");
@@ -323,7 +433,8 @@ function startEditing(reset) {
   clearResult();
   selectKind();
   followUp.reset();
-  byId("intent").reset();
+  updateQualityHint();
+  intent.reset();
   if (reset) {
     uploads.length = 0;
     byId("media-list").replaceChildren();
@@ -332,9 +443,13 @@ function startEditing(reset) {
   screen = "edit";
   updateScreen();
   byId(reset ? "choose" : "question-title").focus();
+  if (!reset && uploads.length) speak(FIRST_QUESTION);
 }
 
-byId("choose").addEventListener("click", () => fileInput.click());
+byId("choose").addEventListener("click", () => {
+  unlockVoice();
+  fileInput.click();
+});
 fileInput.addEventListener("change", () => {
   addFiles(fileInput.files);
   fileInput.value = "";
@@ -352,17 +467,76 @@ dropZone.addEventListener("drop", (event) => {
   addFiles(event.dataTransfer.files);
 });
 
+function updateQualityHint() {
+  const quality = followUp.elements.quality.value;
+  notice("quality-hint", {
+    detailed: "This can take up to a minute.",
+    max: "This can take a couple of minutes.",
+  }[quality]);
+}
+
+function applyFollowUpAnswer(text) {
+  if (kind === "collage") {
+    const layout = text.match(/\b(grid|polaroid|mosaic)\b/i)?.[0].toLowerCase();
+    if (layout) {
+      followUp.elements.layout.value = layout;
+      return true;
+    }
+  }
+  if (kind === "video") {
+    const format = text.match(/\b(square|wide|reels?)\b/i)?.[0].toLowerCase();
+    if (format) {
+      followUp.elements.aspect.value = { square: "1:1", wide: "16:9" }[format] || "9:16";
+      return true;
+    }
+  }
+  if (kind === "story") {
+    const language = {
+      english: "English",
+      chinese: "中文",
+      mandarin: "中文",
+      malay: "Melayu",
+      melayu: "Melayu",
+      tamil: "தமிழ்",
+    }[text.toLowerCase()] || text;
+    if (Object.hasOwn(SPEECH_LANGUAGES, language)) {
+      followUp.elements.language.value = language;
+      return true;
+    }
+  }
+  return false;
+}
+
 options.forEach((button) => button.addEventListener("click", () => selectKind(button.dataset.kind)));
-byId("intent").addEventListener("submit", (event) => {
+intent.addEventListener("submit", (event) => {
   event.preventDefault();
-  const text = byId("intent-text").value;
+  const text = intentText.value.trim();
+  if (applyFollowUpAnswer(text)) {
+    notice("intent-error");
+    followUp.scrollIntoView({ block: "nearest" });
+    return;
+  }
   const match = text.match(/\b(collage|(?:story\s*)?books?|stor(?:y|ies)|videos?|reels?)\b/i)?.[0].toLowerCase();
+  if (!match && kind === "story" && text) {
+    followUp.elements.childName.value = text.replace(/^(?:(?:my child[’']s |the )?name is\s+|(?:her|his|their) name is\s+|(?:call (?:her|him|them))\s+)/i, "")
+      .replace(/[.!?]$/, "").slice(0, 80);
+    notice("intent-error");
+    followUp.scrollIntoView({ block: "nearest" });
+    return;
+  }
   if (!match) {
-    notice("intent-error", "Tell Sidekick if you want a collage, storybook, or video.");
+    notice("intent-error", {
+      collage: "Try saying grid, polaroid, or mosaic.",
+      video: "Try saying reel, square, or wide.",
+      story: "Enter a name or choose a language below.",
+    }[kind] || "Tell Sidekick if you want a collage, storybook, or video.");
     return;
   }
   selectKind(match === "collage" ? "collage" : /^(video|reel)/.test(match) ? "video" : "story");
   followUp.scrollIntoView({ block: "nearest" });
+});
+followUp.addEventListener("change", (event) => {
+  if (event.target.name === "quality") updateQualityHint();
 });
 followUp.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -370,10 +544,54 @@ followUp.addEventListener("submit", (event) => {
 });
 byId("another").addEventListener("click", () => startEditing(false));
 byId("reset").addEventListener("click", () => startEditing(true));
+preview.addEventListener("play", () => stopVoice(), true);
 
-request("status").then(({ elevenlabs }) => {
-  if (!elevenlabs) notice("service-notice", "Add ELEVENLABS_API_KEY on the server to enable narration");
-}).catch(() => {});
+updateVoiceToggle();
+voiceToggle.addEventListener("click", () => {
+  voiceEnabled = !voiceEnabled;
+  try { localStorage.setItem(VOICE_KEY, voiceEnabled ? "on" : "off"); } catch {}
+  updateVoiceToggle();
+  if (voiceEnabled) {
+    unlockVoice();
+    if (screen === "edit" && uploads.length) speak(FOLLOW_UP_QUESTIONS[kind] || FIRST_QUESTION);
+  } else {
+    stopVoice();
+  }
+});
+
+if (recognition) {
+  mic.hidden = false;
+  mic.addEventListener("click", () => {
+    if (listening) {
+      recognition.stop();
+      return;
+    }
+    stopVoice();
+    unlockVoice();
+    notice("intent-error");
+    recognition.lang = SPEECH_LANGUAGES[followUp.elements.language.value] || "en-SG";
+    try {
+      recognition.start();
+      listening = true;
+      mic.setAttribute("aria-pressed", "true");
+    } catch {
+      notice("intent-error", "The microphone couldn’t start. You can type your answer.");
+    }
+  });
+  recognition.onresult = (event) => {
+    listening = false;
+    if (screen !== "edit" || !uploads.length) return;
+    intentText.value = event.results[0][0].transcript;
+    intent.requestSubmit();
+  };
+  recognition.onerror = ({ error }) => {
+    if (error !== "aborted") notice("intent-error", "Sidekick couldn’t hear an answer. Try again or type it.");
+  };
+  recognition.onend = () => {
+    listening = false;
+    mic.setAttribute("aria-pressed", "false");
+  };
+}
 
 function demoFiles() {
   const colors = [["#bbb7db", "#51477d"], ["#e8ad8c", "#9b5654"], ["#9ac9b5", "#355f56"]];

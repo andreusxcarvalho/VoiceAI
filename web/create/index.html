@@ -26,15 +26,16 @@
 <body class="create">
   <header class="studio-header">
     <div class="studio-width">
-      <a class="back" href="../">← Sidekick</a>
+      <div class="header-actions">
+        <a class="back" href="../">← Sidekick</a>
+        <button id="voice-toggle" type="button" aria-label="Spoken prompts" aria-pressed="true">🔊</button>
+      </div>
       <h1>Create<span>.</span></h1>
       <p>Make something with your photos and videos.</p>
     </div>
   </header>
 
   <main class="studio-width">
-    <p class="notice" id="service-notice" role="status" hidden></p>
-
     <section id="uploads" aria-labelledby="upload-title">
       <div class="section-heading">
         <h2 id="upload-title">Photos &amp; videos</h2>
@@ -68,6 +69,7 @@
       </div>
       <form class="intent" id="intent">
         <input id="intent-text" aria-label="Or tell Sidekick what you want" placeholder="Or tell Sidekick what you want…">
+        <button id="mic" type="button" aria-label="Speak your answer" aria-pressed="false" hidden>🎙</button>
         <button type="submit" aria-label="Send your idea">↑</button>
       </form>
       <p class="notice error" role="alert" id="intent-error" hidden></p>
@@ -100,6 +102,15 @@
             <label><input type="radio" name="aspect" value="1:1"><span>Square</span></label>
             <label><input type="radio" name="aspect" value="16:9"><span>Wide</span></label>
           </div>
+        </fieldset>
+        <fieldset id="quality-settings" hidden>
+          <legend>Quality</legend>
+          <div class="chips">
+            <label><input type="radio" name="quality" value="standard" checked><span>Quick</span></label>
+            <label><input type="radio" name="quality" value="detailed"><span>Detailed</span></label>
+            <label><input type="radio" name="quality" value="max"><span>Most detailed</span></label>
+          </div>
+          <p id="quality-hint" aria-live="polite" hidden></p>
         </fieldset>
         <button class="primary" id="build" type="submit">Make it</button>
       </form>
